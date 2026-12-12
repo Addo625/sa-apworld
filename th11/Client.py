@@ -1,6 +1,8 @@
 import asyncio
+from dataclasses import dataclass
 import random
 import time
+from typing import Optional
 
 from CommonClient import (
 	CommonContext,
@@ -19,12 +21,24 @@ from .Options import DeathLinkAmnesty, DeathLinkTrigger, LimitLives
 from .Variables import DISPLAY_NAME, GAME_NAME, SHORT_NAME
 from .patching import PatchMismatch, patch_value, safe_patch
 from .probe import read_entry, read_int, resolve, write_entry, write_int
-from .state import read_state
+from .state import GameState, read_state
 
 ITEM_NAMES = {data.code: name for name, data in item_table.items()}
 LOCATION_NAMES = {code: name for name, code in location_table.items()}
 POLL_SECONDS = 0.5
 KILL_RETRY_SECONDS = 2  # a kill that took no life (deathbomb, player respawning or dying) is retried after this
+
+
+@dataclass
+class Tick:
+	"""What one poll read, handed from step to step."""
+	controller: object
+	prev: Optional[GameState]  # the last poll's state; None right after (re)attaching
+	state: GameState
+	lower: int  # Lower Difficulty items received
+	shots: Optional[set]  # unlocked shots; None until the items are in (nothing is filtered then)
+	received: Optional[list]  # received item names, None while shots is
+	stage_continues: Optional[int] = None  # continues at the stage's start, once the items are in (track_stage)
 
 
 class TouhouContext(CommonContext):
@@ -158,23 +172,61 @@ class TouhouContext(CommonContext):
 			write_int(controller, Variables.ADDR_PLAYER_STATE, Variables.PLAYER_STATE_HIT)
 
 	async def poll(self, controller, prev, runs):
-		"""One loop tick: send checks for prev -> now, write new items. -> (state, runs)."""
+		"""One loop tick: send checks for prev -> now, write new items. -> (state, runs).
+		The steps run in this order; each one's writes land before the next reads the game."""
 		with perf.span("read_state"):
 			state = read_state(controller)
-		lower = self.received_names().count("Lower Difficulty")
+		names = self.received_names()
 		# Every seed starts with a shot type, so no items yet means ReceivedItems hasn't come: don't filter.
-		shots = guard.unlocked_shots(self.received_names()) if self.slot is not None and self.items_received else None
-		received = self.received_names() if shots is not None else None
+		shots = guard.unlocked_shots(names) if self.slot is not None and self.items_received else None
+		tick = Tick(controller, prev, state, names.count("Lower Difficulty"), shots, names if shots is not None else None)
+		self.track_stage(tick)
+		cards, card_ended = self.track_cards(tick)
+		locations, runs = detect.step(prev, state, runs, self.slot_data, tick.lower, shots, tick.received,
+			tick.stage_continues, cards, card_ended) if prev else ([], 0)
+		self.announce_stage(tick)
+		if self.slot is None or prev is None:
+			self.link_prev = None  # lives seen before a (re)attach or connect aren't this run's
+		if self.slot is None:
+			if locations:  # mapping needs slot_data (shot_type, difficulty_check): keep the raw run until connected
+				self.runs_found.append((state, runs - 1, cards))
+			return state, runs
+		await self.collect_checks(tick, locations)
+		self.guard_menu(tick)
+		if self.locations_found:
+			await self.check_locations(self.locations_found)
+			self.locations_found.clear()
+		names = self.received_names()  # the awaits above may have brought new items
+		counts = self.server_counts()
+		applied, traps_seen = self.items_applied, self.traps_seen
+		writes = self.apply_items(tick, names, counts)
+		self.unlock_extra(controller, receive.extra_shots(names, self.slot_data, self.stage6_cleared()))
+		if shots is not None:
+			self.unlock_practice(controller, receive.practice_open(names, self.slot_data))
+		self.queue_traps(names, counts)
+		await self.store_counts(applied, traps_seen)
+		written = self.run_traps(tick, writes)
+		await self.run_links(tick, written)
+		self.patch_code(tick, names)
+		return state, runs
+
+	def track_stage(self, tick):
+		"""Note the continues used when a stage begins: a continue after it voids the stage's checks in a Practice seed."""
+		state, prev = tick.state, tick.prev
 		if not state.in_game:
 			self.stage_continues = self.void_logged = None
 		elif not (prev and prev.in_game) or prev.stage != state.stage:
 			self.stage_continues, self.void_logged = state.continues, None
 		# ponytail: before the first connect slot_data can't say the seed is Practice, so nothing is voided and a
 		# continued stage's runs found then still count; keep a voided flag with runs_found if that matters.
-		stage_continues = self.stage_continues if shots is not None else None
-		card = None
-		if state.boss_present and (read_entry(controller, Variables.ADDR_SPELL_FLAGS) or 0) & Variables.SPELL_ACTIVE:
-			card = read_entry(controller, Variables.ADDR_SPELL_ID)
+		tick.stage_continues = self.stage_continues if tick.shots is not None else None
+
+	@perf.traced
+	def track_cards(self, tick):
+		"""-> (spell cards declared in this boss-field run, whether the card running last tick ended)."""
+		state, card = tick.state, None
+		if state.boss_present and (read_entry(tick.controller, Variables.ADDR_SPELL_FLAGS) or 0) & Variables.SPELL_ACTIVE:
+			card = read_entry(tick.controller, Variables.ADDR_SPELL_ID)
 			card = card if card in range(Variables.SPELL_CARD_COUNT) else None
 		if card is not None:
 			self.run_cards.add(card)
@@ -182,72 +234,89 @@ class TouhouContext(CommonContext):
 		self.active_card = card
 		if not state.boss_present:  # the field run ended: a kill, a quit, a retry or a stage change
 			self.run_cards.clear()
-		locations, runs = detect.step(prev, state, runs, self.slot_data, lower, shots, received, stage_continues, cards,
-			card_ended) if prev else ([], 0)
-		if state.in_game and self.void_logged != state.stage and detect.voided(state, stage_continues, self.slot_data):
+		return cards, card_ended
+
+	def announce_stage(self, tick):
+		"""Say so when this stage's checks are voided by a continue, or when a run enters a stage that isn't unlocked."""
+		state, prev = tick.state, tick.prev
+		if state.in_game and self.void_logged != state.stage and detect.voided(state, tick.stage_continues, self.slot_data):
 			self.void_logged = state.stage
 			logger.info(f"A continue in Stage {state.stage}: its checks wait for a clear without one")
 		# A run start, or a Start run moving on to its next stage by itself (88).
 		entered = prev and state.in_game and (not prev.in_game or prev.stage != state.stage)
-		if shots is not None and entered and state.character is not None:
-			locked = detect.locked(state, shots, lower, self.slot_data, received)
+		if tick.shots is not None and entered and state.character is not None:
+			locked = detect.locked(state, tick.shots, tick.lower, self.slot_data, tick.received)
 			if locked:  # the game itself doesn't say so (probe 32 R6 M3): the buzzer does (86)
 				logger.info(f"{locked} isn't unlocked: this {'run' if not prev.in_game else 'stage'} sends no checks")
-				self.play_sound(controller, "trap")
-		if self.slot is None or prev is None:
-			self.link_prev = None  # lives seen before a (re)attach or connect aren't this run's
-		if self.slot is None:
-			if locations:  # mapping needs slot_data (shot_type, difficulty_check): keep the raw run until connected
-				self.runs_found.append((state, runs - 1, cards))
-			return state, runs
+				self.play_sound(tick.controller, "trap")
+
+	async def collect_checks(self, tick, locations):
+		"""Add this tick's checks, the runs found before connecting, and spell captures to locations_found."""
 		self.locations_found.update(locations)
-		if shots is not None:  # with the items in, for the lock filter and check_multiple_difficulty
-			for found, run, found_cards in self.runs_found:
-				if not detect.locked(found, shots, lower, self.slot_data, received):
-					self.locations_found.update(detect.run_locations(found, run, self.slot_data, lower, found_cards))
-			self.runs_found.clear()
-			await self.detect_captures(controller, state, lower, shots, received)
-		cursor = guard.correct(state, guard.unlocked_difficulties(lower, self.slot_data), shots)
+		if tick.shots is None:
+			return
+		for found, run, found_cards in self.runs_found:  # with the items in, for the lock filter and check_multiple_difficulty
+			if not detect.locked(found, tick.shots, tick.lower, self.slot_data, tick.received):
+				self.locations_found.update(detect.run_locations(found, run, self.slot_data, tick.lower, found_cards))
+		self.runs_found.clear()
+		await self.detect_captures(tick.controller, tick.state, tick.lower, tick.shots, tick.received)
+
+	@perf.traced
+	def guard_menu(self, tick):
+		"""Move the menu cursor off a difficulty or shot that isn't unlocked."""
+		cursor = guard.correct(tick.state, guard.unlocked_difficulties(tick.lower, self.slot_data), tick.shots)
 		if cursor is not None:
-			write_int(controller, Variables.ADDR_MENU_CURSOR, cursor)
-		if self.locations_found:
-			await self.check_locations(self.locations_found)
-			self.locations_found.clear()
-		names = self.received_names()
-		# The server keeps how many items were applied and traps queued, so a restarted client doesn't apply them
-		# again (91). Until its counts arrive, items and traps wait, as they do outside a run.
-		counts = [self.stored_data.get(key) for key in self.count_keys()] if all(
-			key in self.stored_data for key in self.count_keys()) else None
-		if counts is not None:
-			self.items_applied, self.traps_seen = max(self.items_applied, counts[0] or 0), max(self.traps_seen, counts[1] or 0)
-		applied, traps_seen = self.items_applied, self.traps_seen
+			write_int(tick.controller, Variables.ADDR_MENU_CURSOR, cursor)
+
+	def server_counts(self):
+		"""-> the server's [items applied, traps queued], or None until they arrive. The server keeps them, so a
+		restarted client doesn't apply them again (91); until they arrive, items and traps wait, as outside a run."""
+		if not all(key in self.stored_data for key in self.count_keys()):
+			return None
+		counts = [self.stored_data[key] for key in self.count_keys()]
+		self.items_applied, self.traps_seen = max(self.items_applied, counts[0] or 0), max(self.traps_seen, counts[1] or 0)
+		return counts
+
+	@perf.traced
+	def apply_items(self, tick, names, counts):
+		"""Write the lives, power and difficulty the new items give, and play their sound. -> the item writes."""
+		state, applied = tick.state, self.items_applied
 		# In a Practice seed the game's run init gives every run (Practice or Extra) the item lives and power (49, 80), so
 		# the items waiting since the menu are already in. A retry needs nothing: items received in play apply at once.
 		# A run that starts before the counts arrive keeps its start until they do, or its init's items land twice (93).
-		started = bool(prev and not prev.in_game and state.in_game and self.practice_seed()) or (self.start_pending and state.in_game)
+		started = bool(tick.prev and not tick.prev.in_game and state.in_game and self.practice_seed()) or (self.start_pending and state.in_game)
 		self.start_pending = started and counts is None
 		writes, self.items_applied = receive.apply_new(names, applied, state, self.limit_lives, started) if counts is not None else ([], applied)
 		if started and probe.write_log:
 			logger.info(f"Run start (stage {state.stage}): {state.lives} lives, power {(state.power or 0) / 20:.2f} from the run init")
 		if self.items_applied > applied and receive.in_run(state):
 			logger.info(f"Applied: {', '.join(name for name in names[applied:self.items_applied] if name)}")
-		for entry, value in writes + receive.difficulty_writes(state, lower, self.slot_data):
-			write_int(controller, entry, value)
-		self.play_sound(controller, receive.sound(names[applied:self.items_applied]))  # after the lives write: the cave redraws them
-		self.unlock_extra(controller, receive.extra_shots(names, self.slot_data, self.stage6_cleared()))
-		if shots is not None:
-			self.unlock_practice(controller, receive.practice_open(names, self.slot_data))
-		if counts is not None:
-			# ponytail: the server counts traps queued, not fired, so a client restarted before a queued trap fires
-			# drops it; store the queue itself if that's abused.
-			self.traps.queue += [name for name in names[self.traps_seen:] if name in traps.TRAPS]
-			self.traps_seen = len(names)
+		for entry, value in writes + receive.difficulty_writes(state, tick.lower, self.slot_data):
+			write_int(tick.controller, entry, value)
+		self.play_sound(tick.controller, receive.sound(names[applied:self.items_applied]))  # after the lives write: the cave redraws them
+		return writes
+
+	def queue_traps(self, names, counts):
+		if counts is None:
+			return
+		# ponytail: the server counts traps queued, not fired, so a client restarted before a queued trap fires
+		# drops it; store the queue itself if that's abused.
+		self.traps.queue += [name for name in names[self.traps_seen:] if name in traps.TRAPS]
+		self.traps_seen = len(names)
+
+	async def store_counts(self, applied, traps_seen):
+		"""Send the server the counts that grew this tick (applied, traps_seen: their values before it)."""
 		grown = [{"cmd": "Set", "key": key, "default": 0, "want_reply": False, "operations": [{"operation": "max", "value": now}]}
 			for key, before, now in zip(self.count_keys(), (applied, traps_seen), (self.items_applied, self.traps_seen)) if now > before]
 		if grown:  # after the writes: a crash in between replays one tick's items, never loses them
 			await self.send_msgs(grown)
+
+	@perf.traced
+	def run_traps(self, tick, writes):
+		"""Fire the next queued trap and run the active ones. -> the state as it reads after the item and trap writes."""
+		controller = tick.controller
 		speeds = [read_entry(controller, getattr(Variables, name)) for name in traps.SPEED_ENTRIES]
-		written = receive.with_writes(state, writes)
+		written = receive.with_writes(tick.state, writes)
 		trap_writes, new_speeds = traps.tick(self.traps, time.monotonic(), written, None if None in speeds else speeds)
 		for entry, value in trap_writes:
 			write_int(controller, entry, value)
@@ -257,13 +326,17 @@ class TouhouContext(CommonContext):
 			self.play_sound(controller, "trap")
 		for name, value in zip(traps.SPEED_ENTRIES, new_speeds or []):
 			write_int(controller, getattr(Variables, name), value)
+		return receive.with_writes(written, trap_writes)
+
+	async def run_links(self, tick, written):
+		"""DeathLink: send our deaths, kill on theirs. RingLink: send our power changes, apply theirs."""
+		state = tick.state
 		if "DeathLink" in self.tags:
 			if deathlink.on_state(self.link_prev, state, self.link):
 				await self.send_death()
 			if self.link.incoming and receive.in_run(state) and time.monotonic() - self.killed_at >= KILL_RETRY_SECONDS:
 				self.killed_at = time.monotonic()
-				self.kill(controller)
-		written = receive.with_writes(written, trap_writes)
+				self.kill(tick.controller)
 		ring_writes = []
 		if "RingLink" in self.tags:
 			rings = ringlink.delta(self.link_prev, state)
@@ -273,18 +346,22 @@ class TouhouContext(CommonContext):
 			ring_writes = ringlink.receive(written, self.rings)
 		self.rings = 0
 		for entry, value in ring_writes:
-			write_int(controller, entry, value)
+			write_int(tick.controller, entry, value)
 		self.link_prev = receive.with_writes(written, ring_writes)
+
+	@perf.traced
+	def patch_code(self, tick, names):
+		"""Patch the lives and power the game's run init gives, from the items received."""
+		controller = tick.controller
 		if self.slot_data.get("mode"):
 			self.patch_continue_lives(controller, receive.continue_lives(names, self.limit_lives))
-		if self.slot is not None and not state.in_game:  # the patched code runs at run start: patch it from a menu
+		if self.slot is not None and not tick.state.in_game:  # the patched code runs at run start: patch it from a menu
 			lives = receive.practice_lives(names, self.slot_data, self.limit_lives)
 			self.patch_practice_lives(controller, lives)
 			if self.practice_seed():
 				# Extra and Start runs take the init's non-Practice lives branch: they get the same lives (80, 88).
 				self.patch_continue_lives(controller, lives)
 				self.patch_practice_power(controller, receive.practice_power(names))
-		return state, runs
 
 	def practice_seed(self):
 		return self.slot is not None and self.slot_data.get("mode", 0) == 0
@@ -354,6 +431,7 @@ class TouhouContext(CommonContext):
 		names = {LOCATION_NAMES.get(location) for location in self.checked_locations | self.locations_found}
 		return {name[1:].split("] ")[0] for name in names if name and name.endswith("] Stage 6 Clear")}
 
+	@perf.traced
 	def unlock_extra(self, controller, shots):
 		"""Set the Extra bit of `shots` in the live save; the menus read it, so no run is needed. Skipped until the save loads."""
 		if not shots:
@@ -366,6 +444,7 @@ class TouhouContext(CommonContext):
 		if new != current:
 			write_entry(controller, Variables.ADDR_EXTRA_UNLOCK, new)
 
+	@perf.traced
 	def unlock_practice(self, controller, rows):
 		"""Unlock `rows` in each shot's Practice table; the menu reads it live, so no run is needed. Only entries unlocked
 		in this game process are ever locked again (receive.practice_unlock). Skipped until the save loads."""
