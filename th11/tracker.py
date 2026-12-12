@@ -8,7 +8,7 @@ from .Options import ExtraStage, ProgressiveStage, StageUnlock
 from .receive import SHOT_GROUP, goal_reached, practice_lives, stage_open
 from .Rules import goal_key_lock, key_locks
 from .Variables import (
-	CAPTURE_CAPS, CHARACTER_TO_ITEM, CHARACTERS_LIST, DIFFICULTY_LIST, ENDING_EXTRA_ITEM, ENDING_NORMAL_ITEM, SHOT_TO_CHARACTER,
+	CHARACTER_TO_ITEM, CHARACTERS_LIST, DIFFICULTY_LIST, ENDING_EXTRA_ITEM, ENDING_NORMAL_ITEM, SHOT_TO_CHARACTER,
 	SHOT_TYPE_LIST, STAGE4_APPEARANCES, STAGES_LIST, lower_difficulty_needed, lowest_unlocked,
 )
 
@@ -123,7 +123,7 @@ def report(item_names, missing_names, slot_data, captured=()):
 			lines.append(f"  Spells captured this seed: {done}. A capture check needs a spell {who} yet in this seed (any difficulty)")
 		for level, requirement in enumerate(requirements, 1):
 			bosses, spells = left[(owner, level, False)], left[(owner, level, True)] + left[(None, level, True)]
-			slots = min(slot_data.get("captures_per_stage", 0), CAPTURE_CAPS[level - 1]) if slot_data.get("spell_card_keys") and level < 7 else 0
+			slots = captures.captures_per_stage(slot_data)[level - 1] if level < 7 else 0
 			parts = [f"{bosses} boss check{'s' * (bosses != 1)} left"] * bool(bosses)
 			parts += [f"captures {slots - spells}/{slots}" if spells else "captures done"] * bool(slots)
 			suffix = f" -- {', '.join(parts)}" if bosses or spells else " -- all checked"

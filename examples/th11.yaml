@@ -60,7 +60,7 @@ Touhou Chireiden ~ Subterranean Animism:
   # The client sends a capture check the moment you capture a spell that character (or shot, with
   # shot_type) hasn't captured yet in this seed, on any difficulty.
   spell_card_keys: 'true'       # 'false': no capture checks and no keys.
-  captures_per_stage: 2         # 0-6: capture checks per stage (the k-th different spell captured; any difficulty).
+  captures_per_stage: 2         # 0-6 or max: capture checks per stage (the k-th different spell captured; any difficulty), capped at 3/4/4/4/5/6.
   capture_slots: per_character  # per_character (a character's 3 shots share one set) / shared (one set for both).
   spell_card_keys_in_pool: 12   # 0-50: Spell Card Keys in the pool (at most the capture checks).
   spell_card_keys_local: 'false'  # 'true': your keys are only placed in your own game.

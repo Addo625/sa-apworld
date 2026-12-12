@@ -6,6 +6,7 @@ from BaseClasses import ItemClassification
 from worlds.AutoWorld import World
 from worlds.LauncherComponents import Component, Type, components, launch_subprocess
 
+from .captures import captures_per_stage
 from .Items import TItem, item_table
 from .Locations import location_table
 from .Options import TH11Options
@@ -79,7 +80,7 @@ class TWorld(World):
 			options.stage_unlock.option_by_shot_type: SHOT_TYPE_LIST,
 		}[options.stage_unlock.value]
 		# Capture slots per stage 1-6, and the Spell Card Keys in the pool (at most one per capture check).
-		self.captures = [min(options.captures_per_stage.value, cap) if options.spell_card_keys else 0 for cap in CAPTURE_CAPS]
+		self.captures = captures_per_stage(options.as_dict("spell_card_keys", "captures_per_stage", "mode"))
 		slots = sum(self.captures) * (1 if options.capture_slots == options.capture_slots.option_shared else len(self.owners))
 		self.key_count = min(options.spell_card_keys_in_pool.value, slots)
 		if self.key_count < options.spell_card_keys_in_pool.value:

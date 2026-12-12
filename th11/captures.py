@@ -1,6 +1,7 @@
 """
 Spell captures: the live save's per-card capture counts -> capture checks (21's slots). Pure, no memory access.
 """
+from .Options import Mode
 from .scoredat import CLEAR_SIZE
 from .Variables import CAPTURE_CAPS, SHOT_TO_CHARACTER, SHOT_TYPE_LIST, SPELL_CARD_SIZE, SPELL_CLEAR_OFFSET
 
@@ -20,6 +21,18 @@ def spell_slot(card):
 	return 41 + card - 162
 
 
+def capture_caps(mode):
+	"""Capture slots stages 1-6 can hold in `mode`: CAPTURE_CAPS, but normal_dynamic may force Normal, where Kisume's
+	Hard/Lunatic card (stage 1's third) never shows up, so stage 1 keeps 2 there."""
+	return [2, *CAPTURE_CAPS[1:]] if mode == Mode.option_normal_dynamic else CAPTURE_CAPS
+
+
+def captures_per_stage(slot_data):
+	"""Capture checks in each of stages 1-6: captures_per_stage within each stage's cap, none without spell_card_keys."""
+	wanted = slot_data.get("captures_per_stage", 0) if slot_data.get("spell_card_keys") else 0
+	return [min(wanted, cap) for cap in capture_caps(slot_data.get("mode", Mode.option_practice))]
+
+
 def owner(shot, slot_data):
 	"""Whose capture slots `shot` fills: "" when shared, the shot with shot_type, else its character."""
 	if slot_data.get("capture_slots"):
@@ -35,7 +48,7 @@ def capture_location(shot, stage, captured_before, slot_data, sent_names):
 	while a lower one (holding a Next Stage) was never sent (Windows playtest, 2026-10-22)."""
 	if not slot_data.get("spell_card_keys") or stage not in range(1, 7) or captured_before:
 		return None
-	slots = min(slot_data.get("captures_per_stage", 0), CAPTURE_CAPS[stage - 1])
+	slots = captures_per_stage(slot_data)[stage - 1]
 	prefix = f"[{owner(shot, slot_data)}] " if owner(shot, slot_data) else ""
 	sent = set(sent_names)
 	return next((name for k in range(1, slots + 1) if (name := f"{prefix}Stage {stage} - Capture {k}") not in sent), None)

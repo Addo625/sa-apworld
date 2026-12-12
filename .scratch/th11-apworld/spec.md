@@ -139,7 +139,7 @@ Filler count is always computed as locations minus placed items. It is never han
   - In `keys_only`, gates use keys only and lives, power and difficulty become `useful`.
   - `keys_only` with zero keys warns and acts as `alongside`.
 - Capture locations are numbered slots, `[<Character>] Stage N - Capture k` (shared: `Stage N - Capture k`). Slot k is checked by the k-th *different* card captured in that stage with that character, across runs and on any difficulty.
-- `captures_per_stage`: 0–6, default 2. Each stage is capped at the fewest cards any difficulty offers, 2/4/4/4/5/6. Stage 1 is small because Kisume's card is Hard/Lunatic only. The difficulty assignment comes from memory plus spells.js's ID grouping, and 23 verifies it.
+- `captures_per_stage`: 0–6 or `max`, default 2. Each stage is capped at its spell cards, 3/4/4/4/5/6 (94; Extra has 13 but no capture checks). Stage 1's third is Kisume's, Hard/Lunatic only, so `normal_dynamic` (which may force Normal) keeps stage 1 at 2.
 - `capture_slots`: `per_character` (default) or `shared` (character-agnostic).
 - `spell_card_keys_in_pool`: the % of capture locations that hold a key (default 50).
 - `spell_card_keys_required`: the % of the pool needed by stage 6 (default 75).

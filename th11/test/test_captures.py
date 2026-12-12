@@ -151,15 +151,42 @@ class TestPoolCapped(bases.TH11TestBase):
 		self.assertIn("Spell Card Key", self.world.options.local_items.value)
 
 
-class TestStage1Cap(bases.TH11TestBase):
-	options = {"spell_card_keys": True, "captures_per_stage": 6}
+class TestCapturesMax(bases.TH11TestBase):
+	"""94: max fills each stage to its spell cards, 3/4/4/4/5/6."""
+	options = {"spell_card_keys": True, "captures_per_stage": "max"}
 
-	def test_stage1_capped_at_2(self):
+	def test_every_stage_at_its_cap(self):
 		names = {loc.name for loc in capture_locations(self)}
-		self.assertIn("[Reimu] Stage 1 - Capture 2", names)
-		self.assertNotIn("[Reimu] Stage 1 - Capture 3", names)
-		self.assertEqual(len(names), 2 * (2 + 4 + 4 + 4 + 5 + 6))
-		assert_pool_fills(self, 50, 12)
+		self.assertIn("[Reimu] Stage 1 - Capture 3", names)
+		self.assertNotIn("[Reimu] Stage 2 - Capture 5", names)
+		self.assertEqual(len(names), 2 * (3 + 4 + 4 + 4 + 5 + 6))
+		assert_pool_fills(self, len(names), 12)
+
+
+class TestCapturesCapped(bases.TH11TestBase):
+	"""94: a number above a stage's cards is cut to them, so 5 gives stages 2-4 four checks."""
+	options = {"spell_card_keys": True, "captures_per_stage": 5}
+
+	def test_capped_per_stage(self):
+		self.assertEqual(self.world.captures, [3, 4, 4, 4, 5, 5])
+
+
+class TestCapturesNormalDynamic(bases.TH11TestBase):
+	"""94: normal_dynamic may force Normal, where Kisume's Hard/Lunatic card never shows: stage 1 keeps 2."""
+	options = {"spell_card_keys": True, "captures_per_stage": "max", "mode": "normal_dynamic"}
+
+	def test_stage1_keeps_2(self):
+		self.assertEqual(self.world.captures, [2, 4, 4, 4, 5, 6])
+
+
+class TestCapturesSlotData(unittest.TestCase):
+	def test_client_and_tracker_read_the_same_caps(self):
+		from ..captures import captures_per_stage
+		self.assertEqual(captures_per_stage({"spell_card_keys": 1, "captures_per_stage": 6}), [3, 4, 4, 4, 5, 6])
+		self.assertEqual(captures_per_stage({"spell_card_keys": 1, "captures_per_stage": 6, "mode": 1}), [2, 4, 4, 4, 5, 6])
+		self.assertEqual(captures_per_stage({"spell_card_keys": 0, "captures_per_stage": 6}), [0] * 6)
+		self.assertEqual(capture_location("Reimu A", 1, False, {"spell_card_keys": 1, "captures_per_stage": 6},
+			{"[Reimu] Stage 1 - Capture 1", "[Reimu] Stage 1 - Capture 2"}), "[Reimu] Stage 1 - Capture 3")
 
 
 class TestShared(bases.TH11TestBase):
