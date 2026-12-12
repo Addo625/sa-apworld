@@ -1,6 +1,6 @@
 # 96: [human] Probe batch 11: where the stutters come from
 
-Status: ready-for-human
+Status: done
 Blocked by: None
 
 ## Problem
@@ -33,3 +33,9 @@ How the answer is used:
 - They line up with polls, writes or the tracker → 97 throttles that work.
 
 ## Comments
+- 2026-12-13 human (files in `.agent-loop/presentmon/`; the captures ran 5 minutes, not 3), via `tools/frametimes.py`:
+  - A, client closed: 17996 frames, median 16.67 ms; 9 stutters over 25 ms (1.8/min).
+  - B, attached: 7 stutters (1.4/min); 633 polls, 0 writes, 0 freezes; 0 of 7 overlap client work.
+  - C, connected with items: 13 stutters (2.6/min); 588 polls, 31 writes, 5 freezes (longest 0.24 ms); none of the 10 worst overlaps a write or freeze. One 32 ms frame overlaps a poll, which is what chance gives: a poll's window is about 33 ms of every 500 ms. The 670 ms frame at 294 s, the capture's last seconds, overlaps nothing.
+  - Client spans in C: poll median 0.60 ms (max 4.6), read_state 0.18 ms, tracker 0.31 ms. All of it runs in the client's process; only the freezes stop the game.
+  - Verdict: branch (c). The game stutters about as much alone as with the client; 13 vs 9 is within Poisson noise.

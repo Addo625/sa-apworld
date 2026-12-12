@@ -83,6 +83,11 @@ The client's **Tracker** tab (or `/tracker`) shows, for each character you have 
 
 Each line also counts the boss checks left on that stage and the capture checks sent (`captures 1/2`); each block says how many spells you've captured in this seed, since a capture check needs a spell not captured yet. The top shows the goal's progress and your `+1 Life`, power and Lower Difficulty counts.
 
+### Stutters
+TH11 drops a frame now and then by itself on modern Windows: about two 30 ms frames a minute were measured with the client closed, and the same with it connected and receiving items. The client reads the game from outside, so its polling costs the game nothing. Its few short freezes, which last a quarter of a millisecond while it patches code, never lined up with a dropped frame. If the drops bother you, try the usual fixes for the game itself: vpatch, or "Disable fullscreen optimizations" in `th11.exe`'s Properties → Compatibility.
+
+To measure on your PC: run [PresentMon](https://github.com/GameTechDev/PresentMon/releases) with `--process_name th11.exe --qpc_time --output_file game.csv`, turn on `/perf` in the client for the same time (`/perf off` says where the trace went), then run `python tools\frametimes.py game.csv <trace csv>`. It lists the worst frames and any client work that overlapped them.
+
 ## Linux / macOS (Wine) Notes
 
 The Windows version of Archipelago must be installed in the same Wine prefix as Touhou.
