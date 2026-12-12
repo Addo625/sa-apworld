@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from Options import Choice, DeathLink, DefaultOnToggle, PerGameCommonOptions, Range, Toggle
+from Options import Choice, DeathLink, DefaultOnToggle, NamedRange, PerGameCommonOptions, Range, Toggle
 
 
 class Mode(Choice):
@@ -182,14 +182,16 @@ class SpellCardKeys(DefaultOnToggle):
 	display_name = "Spell Card Keys"
 
 
-class CapturesPerStage(Range):
+class CapturesPerStage(NamedRange):
 	"""Capture checks per stage: the k-th different spell you capture in a stage with a character
 	sends that stage's k-th check. Captures count across runs; the same spell on another difficulty counts once.
-	Capped per stage at the fewest cards any difficulty has (stage 1: 2, stages 2-4: 4, stage 5: 5, stage 6: 6)."""
+	Capped per stage at the stage's spell cards (stage 1: 3, stages 2-4: 4, stage 5: 5, stage 6: 6); max: every
+	stage at its cap. Stage 1's third card is Hard/Lunatic only, so normal_dynamic keeps stage 1 at 2."""
 	display_name = "Captures per stage"
 	range_start = 0
 	range_end = 6
 	default = 2
+	special_range_names = {"max": 6}
 
 
 class CaptureSlots(Choice):
