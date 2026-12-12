@@ -56,6 +56,7 @@ class TouhouContext(CommonContext):
 		self.practice_ours = (None, set())  # (controller, practice entries this client unlocked in that game process)
 		self.traps = traps.TrapState()
 		self.traps_seen = 0  # received items scanned for traps, kept across reconnects like items_applied
+		self.start_pending = False  # a Practice run started while the server's counts were on their way (93)
 		self.link = deathlink.LinkState()
 		self.link_prev = None  # last poll's state after the client's writes, for deathlink.on_state
 		self.killed_at = -KILL_RETRY_SECONDS  # time.monotonic() of the last kill attempt
@@ -220,7 +221,9 @@ class TouhouContext(CommonContext):
 		applied, traps_seen = self.items_applied, self.traps_seen
 		# In a Practice seed the game's run init gives every run (Practice or Extra) the item lives and power (49, 80), so
 		# the items waiting since the menu are already in. A retry needs nothing: items received in play apply at once.
-		started = bool(prev and not prev.in_game and state.in_game and self.practice_seed())
+		# A run that starts before the counts arrive keeps its start until they do, or its init's items land twice (93).
+		started = bool(prev and not prev.in_game and state.in_game and self.practice_seed()) or (self.start_pending and state.in_game)
+		self.start_pending = started and counts is None
 		writes, self.items_applied = receive.apply_new(names, applied, state, self.limit_lives, started) if counts is not None else ([], applied)
 		if started and probe.write_log:
 			logger.info(f"Run start (stage {state.stage}): {state.lives} lives, power {(state.power or 0) / 20:.2f} from the run init")
@@ -237,10 +240,10 @@ class TouhouContext(CommonContext):
 			# drops it; store the queue itself if that's abused.
 			self.traps.queue += [name for name in names[self.traps_seen:] if name in traps.TRAPS]
 			self.traps_seen = len(names)
-		for key, before, now in zip(self.count_keys(), (applied, traps_seen), (self.items_applied, self.traps_seen)):
-			if now > before:  # after the writes: a crash in between replays one tick's items, never loses them
-				await self.send_msgs([{"cmd": "Set", "key": key, "default": 0, "want_reply": False,
-					"operations": [{"operation": "max", "value": now}]}])
+		grown = [{"cmd": "Set", "key": key, "default": 0, "want_reply": False, "operations": [{"operation": "max", "value": now}]}
+			for key, before, now in zip(self.count_keys(), (applied, traps_seen), (self.items_applied, self.traps_seen)) if now > before]
+		if grown:  # after the writes: a crash in between replays one tick's items, never loses them
+			await self.send_msgs(grown)
 		speeds = [read_entry(controller, getattr(Variables, name)) for name in traps.SPEED_ENTRIES]
 		written = receive.with_writes(state, writes)
 		trap_writes, new_speeds = traps.tick(self.traps, time.monotonic(), written, None if None in speeds else speeds)

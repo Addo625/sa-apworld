@@ -398,6 +398,24 @@ class TestClientLoop(unittest.IsolatedAsyncioTestCase):
 		ctx, writes = await restart((None, None))  # a new room: nothing stored, everything applies once
 		self.assertEqual(writes, [(3).to_bytes(4, "little"), (4).to_bytes(4, "little")])
 
+	async def test_run_start_waits_for_the_counts(self):
+		"""93: a Practice run that starts before the server's counts arrive still counts as started once they do, so
+		the items its init already gave aren't added again (batch 50 R4's 2 lives becoming 4)."""
+		lives = BASE + Variables.ADDR_LIVES
+		ctx = self.context(*UNLOCKED, "+1 Life", "+1 Life")
+		ctx.slot_data = {"mode": 0}
+		for key in ctx.count_keys():
+			ctx.stored_data.pop(key)
+		prev, runs = await ctx.poll(menu_memory(menu=0, cursor=0), None, 0)
+		memory = game_memory(lives=2)
+		prev, runs = await ctx.poll(memory, prev, runs)  # the run starts, the counts haven't come
+		ctx.stored_data.update(dict.fromkeys(ctx.count_keys()))
+		memory = game_memory(lives=2)
+		await ctx.poll(memory, prev, runs)
+		self.assertEqual([data for address, data in memory.writes if address == lives], [])
+		self.assertEqual(ctx.items_applied, len(ctx.items_received))
+		self.assertFalse(ctx.start_pending)
+
 	async def test_connected_waits_for_this_rooms_counts(self):
 		"""91: Connected subscribes to the counts; a new seed drops the old room's until the server sends its own."""
 		from unittest import mock
