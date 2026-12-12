@@ -8,7 +8,7 @@ import traceback
 
 from .addresses import PROBE_TABLE
 
-write_log = False  # /writelog on: game.memory's write_bytes logs every write (42)
+write_log = False  # /writelog on: game.memory's write_bytes logs every write
 
 
 def log_write(address, size):

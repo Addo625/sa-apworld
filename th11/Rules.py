@@ -87,7 +87,7 @@ def owner_groups(world, owner):
 
 
 def key_locks(slot):
-	"""Spell Card Keys held to open each level (index 1-6, Extra 7; index 0 unused), from slot data or option values (75).
+	"""Spell Card Keys held to open each level (index 1-6, Extra 7; index 0 unused), from slot data or option values.
 	The toll closes key_lock_toll_stage and later; the final lock closes Stage 6 and Extra (target stage_6) or Extra
 	only (extra); target goal closes no stage. Practice mode only: a normal run can't skip stages."""
 	locks = [0] * 8
@@ -103,7 +103,7 @@ def key_locks(slot):
 
 def stage_unlocked(state, player, group, level, progressive, apart=False, normal=False, keys=0):
 	"""Level 7 is Extra: one more Next Stage (linear, progressive), else the Extra Stage item.
-	Normal mode needs no stage item but an apart Extra's (EoSD constructStageRule). keys: Spell Card Keys held (75)."""
+	Normal mode needs no stage item but an apart Extra's (EoSD constructStageRule). keys: Spell Card Keys held."""
 	prefix = f"[{group}] " if group else ""
 	if normal and not (level == 7 and apart):
 		unlocked = True
@@ -119,7 +119,7 @@ def stage_unlocked(state, player, group, level, progressive, apart=False, normal
 
 
 def fit_key_locks(world, rooms, slack):
-	"""Lower a key lock (with the slack) to the locations open before the first stage it closes, as gates are (75)."""
+	"""Lower a key lock (with the slack) to the locations open before the first stage it closes, as gates are."""
 	options, lock = world.options, world.key_lock
 	final_level = {0: 6, 2: 7}.get(lock["key_lock_final_target"])
 	for option, level in [(options.key_lock_toll, lock["key_lock_toll_stage"]), (options.key_lock_final, final_level)]:
@@ -226,13 +226,13 @@ def ending_count_met(count, ending, mode, shots=6):
 
 
 def goal_key_lock(slot):
-	"""Spell Card Keys the goal needs: the final lock when its target is the goal (75), else 0."""
+	"""Spell Card Keys the goal needs: the final lock when its target is the goal, else 0."""
 	locked = slot.get("spell_card_keys") and slot.get("mode", 0) == 0 and slot.get("key_lock_final_target", 0) == 1
 	return slot.get("key_lock_final", 0) if locked else 0
 
 
 def goal_met(count, utsuho, utsuho_shots, koishi, keys=0):
 	"""count(item name) -> int. Both parts must hold: Utsuho's (utsuho_endings, utsuho_shots) and Koishi's
-	(koishi_endings: 0 none, 1 once, 2 both characters); keys: Spell Card Keys held, for a goal key lock (75)."""
+	(koishi_endings: 0 none, 1 once, 2 both characters); keys: Spell Card Keys held, for a goal key lock."""
 	return ending_count_met(count, ENDING_NORMAL_ITEM, utsuho, utsuho_shots) and (
 		not koishi or ending_count_met(count, ENDING_EXTRA_ITEM, koishi - 1)) and count("Spell Card Key") >= keys

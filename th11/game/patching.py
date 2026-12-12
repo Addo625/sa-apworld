@@ -22,7 +22,7 @@ PATCHED = {
 
 
 def frozen(reader_writer):
-	"""The game's threads suspended (game.memory's suspended), so it never runs half-written code: batch 44 #12 crashed
+	"""The game's threads suspended (game.memory's suspended), so it never runs half-written code: the game crashed
 	on a torn 5-byte hook write. Readers without it (test fakes) get nullcontext."""
 	return getattr(reader_writer, "suspended", nullcontext)()
 

@@ -93,7 +93,7 @@ class TWorld(World):
 		logging.warning(f"{SHORT_NAME} ({self.player_name}): {message}")
 
 	def clamp_key_locks(self):
-		"""Key locks (75) the pool can satisfy: each at most the keys in the pool with the slack, the final at least the
+		"""Key locks the pool can satisfy: each at most the keys in the pool with the slack, the final at least the
 		toll; inert (with a warning) in normal modes and for an Extra target without Extra. Kept in self.key_lock."""
 		options = self.options
 		toll, final = options.key_lock_toll, options.key_lock_final
@@ -127,7 +127,7 @@ class TWorld(World):
 		return TItem(name, classification, data.code, self.player)
 
 	def keys_needed(self):
-		"""Spell Card Keys logic counts on: the largest lock with its slack (75)."""
+		"""Spell Card Keys logic counts on: the largest lock with its slack."""
 		return max(self.logic_keys + [self.goal_keys])
 
 	def create_items(self):

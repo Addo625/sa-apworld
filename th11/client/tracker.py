@@ -46,7 +46,7 @@ def missing_stage_item(count, group, level, progressive, apart):
 
 def gate_missing(count, requirement, exclude_lunatic):
 	"""What the received items lack for a stage's gate (lives, power, Lower Difficulty), as text parts."""
-	lives, power, lower = requirement[:3]  # seeds from before 75 carried keys as a 4th
+	lives, power, lower = requirement[:3]  # seeds from before key locks carried keys as a 4th
 	parts = []
 	if count["+1 Life"] < lives:
 		parts.append(f"+1 Life {count['+1 Life']}/{lives}")
@@ -59,7 +59,7 @@ def gate_missing(count, requirement, exclude_lunatic):
 
 
 def key_row(held, slot_data):
-	"""The key locks (75) in one line, or None when the seed has none: what each lock opens at, and how many more."""
+	"""The key locks in one line, or None when the seed has none: what each lock opens at, and how many more."""
 	locks = []
 	if key_locks(slot_data)[slot_data.get("key_lock_toll_stage", 5)]:
 		locks.append((f"Stage {slot_data['key_lock_toll_stage']} opens at", slot_data["key_lock_toll"]))
@@ -78,7 +78,7 @@ def key_row(held, slot_data):
 
 def report(item_names, missing_names, slot_data, captured=()):
 	"""-> tracker lines. missing_names: location names not checked yet. captured: the "<owner>:<spell slot>" entries this
-	seed recorded (68), "" as owner when capture slots are shared."""
+	seed recorded, "" as owner when capture slots are shared."""
 	item_names = [name for name in item_names if name]
 	count = Counter(item_names)
 	requirements = [tuple(r)[:3] for r in slot_data.get("stage_requirements") or [(0, 0, 0)] * 6]

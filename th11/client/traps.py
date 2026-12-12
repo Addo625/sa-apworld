@@ -52,8 +52,8 @@ def tick(traps, now, state, speeds):
 	traps.fired = None
 	if not in_run(state):
 		# ponytail: like EoSD, nothing is written outside a run (the player object may be gone) and an active
-		# speed trap is forgotten; this assumes each stage rebuilds the player's speeds (probe batch 44 R4 checks
-		# it in game). If not, keep the saved speeds and restore them on the first in-run tick instead.
+		# speed trap is forgotten; this assumes each stage rebuilds the player's speeds (not yet checked
+		# in game). If not, keep the saved speeds and restore them on the first in-run tick instead.
 		traps.entered, traps.speed, traps.drain_until = None, None, 0
 		return [], None
 	if traps.entered is None:

@@ -16,7 +16,7 @@ STAGES = [1, 2, 3, 4, 5, 6]
 # CR chunk: chara i32, 5 levels x 10 rankings x 28 bytes, play count, play time, 5 clear counts, then practices.
 PRACTICE_OFFSET = CHUNK_HEADER_SIZE + 4 + 5 * 10 * 28 + 4 + 4 + 5 * 4  # 0x5A4
 PRACTICE_SIZE = 8  # score/10 u32, cleared u8, unlocked u8, u16 padding; levels outer, stages inner
-PRACTICE_CLEARED, PRACTICE_UNLOCKED = 4, 5  # byte offsets in an entry (probe 32 R7)
+PRACTICE_CLEARED, PRACTICE_UNLOCKED = 4, 5  # byte offsets in an entry
 
 
 def _crypt(body: bytes, encrypt=False, key=0xAC, step=0x35, block=0x10) -> bytes:
@@ -103,7 +103,7 @@ def encode(decoded: bytes) -> bytes:
 
 def repair(decoded: bytes):
 	"""-> (decoded, entries fixed): `unlocked` set wherever `cleared` is or a Practice score exists (both mean the game
-	had opened the stage), checksums updated. Undoes the locks 39 left in saves (47; batch 44 P1: scored-but-uncleared
+	had opened the stage), checksums updated. Undoes the locks an older client left in saves (scored-but-uncleared
 	stages stayed hidden when only cleared ones were reopened)."""
 	out, fixed = bytearray(decoded), 0
 	for signature, offset, _, body in chunks(decoded):

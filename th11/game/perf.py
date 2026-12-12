@@ -1,6 +1,6 @@
 """
 /perf: a trace of what the client does, on the QueryPerformanceCounter clock PresentMon's --qpc_time uses, so
-tools/frametimes.py can line game stutters up with client work (95). Off by default; costs nothing then.
+tools/frametimes.py can line game stutters up with client work. Off by default; costs nothing then.
 """
 import csv
 import ctypes

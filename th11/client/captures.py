@@ -13,7 +13,7 @@ def count_address(table, shot, card):
 
 
 def spell_slot(card):
-	"""Card ID -> the attack it is, whatever the difficulty (63). The save's records: 0-1 Kisume Hard/Lunatic, then each
+	"""Card ID -> the attack it is, whatever the difficulty. The save's records: 0-1 Kisume Hard/Lunatic, then each
 	4 IDs one attack on Easy, Normal, Hard, Lunatic (2-161), then Extra's 13 cards (162-174)."""
 	if card < 2:
 		return 0
@@ -44,9 +44,9 @@ def owner(shot, slot_data):
 def capture_location(shot, stage, captured_before, slot_data, sent_names):
 	"""-> the capture location a newly captured card sends, or None.
 	captured_before: whether the owner captured this spell before in this seed. Only a card new to the owner counts
-	(21: the k-th *different* card); it fills the stage's lowest capture check not checked yet. Not "sent + 1": a
+	(the k-th *different* card); it fills the stage's lowest capture check not checked yet. Not "sent + 1": a
 	collect or release marks capture checks found out of order, and the next spell then re-sent a checked one forever
-	while a lower one (holding a Next Stage) was never sent (Windows playtest, 2026-10-22)."""
+	while a lower one (holding a Next Stage) was never sent."""
 	if not slot_data.get("spell_card_keys") or stage not in range(1, 7) or captured_before:
 		return None
 	slots = captures_per_stage(slot_data)[stage - 1]
