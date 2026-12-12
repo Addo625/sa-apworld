@@ -1,6 +1,6 @@
 import logging
 
-from .Variables import *
+from .data import CHARACTERS_LIST, CHARACTER_TO_ITEM, DIFFICULTY_LIST, ENDING_EXTRA_ITEM, ENDING_NORMAL_ITEM, SHORT_NAME, SHOT_TO_CHARACTER, SHOT_TYPE_LIST, lower_difficulty_needed
 
 RESOURCES = ["lives", "power", "difficulty"]
 # ponytail: fixed slack for fill randomness; raise it if a fixed seed in test_extremes_fill_fixed_seeds fails.

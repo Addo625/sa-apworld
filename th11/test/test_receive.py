@@ -1,11 +1,11 @@
 import unittest
 
-from .. import Variables
-from ..receive import PRACTICE_TABLE_SIZE, apply, apply_new, extra_shots, extra_unlock, goal_reached, practice_open, practice_unlock, sound
-from ..state import decode_state
+from ..game import addresses
+from ..client.receive import PRACTICE_TABLE_SIZE, apply, apply_new, extra_shots, extra_unlock, goal_reached, practice_open, practice_unlock, sound
+from ..game.state import decode_state
 from .test_state import PRACTICE_S1, S0
 
-LIVES, POWER = Variables.ADDR_LIVES, Variables.ADDR_POWER
+LIVES, POWER = addresses.ADDR_LIVES, addresses.ADDR_POWER
 
 
 def play(lives=2, power=0):
@@ -33,7 +33,7 @@ class TestApply(unittest.TestCase):
 		self.assertEqual(apply_new(["+1 Life"], 0, play(lives=1))[0], [(LIVES, 2)])  # mid-run: applied as before
 
 	def test_practice_power(self):
-		from ..receive import practice_power
+		from ..client.receive import practice_power
 		self.assertEqual(practice_power([]), 0)
 		self.assertEqual(practice_power(["+0.50 Power", "+0.50 Power", "+0.05 Power"]), 20)
 		self.assertEqual(practice_power(["+0.50 Power"] * 9), 80)  # 4.00 at most
@@ -206,13 +206,13 @@ class TestSound(unittest.TestCase):
 	def test_sound_patch_sites_guarded(self):
 		"""The cave sites go through safe_patch: listed in EXPECTED_BYTES, so the guard and thcrap overlap tests cover them."""
 		for name in ("ADDR_SOUND_HACK_1", "ADDR_SOUND_HACK_2"):
-			self.assertIn(name, Variables.EXPECTED_BYTES)
+			self.assertIn(name, addresses.EXPECTED_BYTES)
 
 
 class TestLinearExtraInNormalMode(unittest.TestCase):
 	"""Q3: a normal-mode linear Extra opens when that owner's Stage 6 Clear is checked, not after a no-continue clear."""
 	def test_opens_for_cleared_owner_only(self):
-		from ..receive import extra_shots
+		from ..client.receive import extra_shots
 		slot = {"mode": 2, "extra_stage": 1}  # normal_static, linear
 		received = ["Reimu A - Yukari", "Reimu C - Aya", "Marisa B - Patchouli"]
 		self.assertEqual(extra_shots(received, slot), set())

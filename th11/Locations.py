@@ -1,6 +1,6 @@
 from BaseClasses import Location
 
-from .Variables import *
+from .data import ALL_CHARACTERS_LIST, CAPTURE_IDS_EXTRA, CAPTURE_IDS_PER_STAGE, DIFFICULTY_LIST, DISPLAY_NAME, STAGE4_APPEARANCES, STAGES_LIST, STARTING_ID
 
 
 class TLocation(Location):

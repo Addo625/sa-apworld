@@ -1,7 +1,7 @@
 from BaseClasses import Region
 
 from .Locations import TLocation, location_table
-from .Variables import *
+from .data import EXTRA_CHECKS, STAGE4_APPEARANCES, STAGES_LIST
 
 
 def create_regions(world):

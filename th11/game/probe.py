@@ -6,9 +6,9 @@ import logging
 import struct
 import traceback
 
-from .Variables import PROBE_TABLE
+from .addresses import PROBE_TABLE
 
-write_log = False  # /writelog on: gameController.write_bytes logs every write (42)
+write_log = False  # /writelog on: game.memory's write_bytes logs every write (42)
 
 
 def log_write(address, size):
@@ -49,7 +49,7 @@ def write_int(writer, entry, value):
 def write_entry(writer, entry, data: bytes, offset=0):
 	"""The one way client logic writes game memory: a table entry (+ offset into the record it points to), never a raw address."""
 	if entry is None or entry not in PROBE_TABLE.values():
-		raise ValueError(f"write to {entry!r}, which is not a sourced Variables entry")
+		raise ValueError(f"write to {entry!r}, which is not a sourced addresses entry")
 	writer.write_bytes(resolve(writer, entry) + offset, data)
 
 

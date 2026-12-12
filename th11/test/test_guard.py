@@ -1,8 +1,8 @@
 import unittest
 
-from ..Variables import MENU_CHARACTER as CHARACTER_MENU, MENU_DIFFICULTY as DIFFICULTY_MENU, MENU_SHOT as SHOT_MENU
-from ..guard import correct, unlocked_difficulties, unlocked_shots
-from ..state import decode_state
+from ..game.addresses import MENU_CHARACTER as CHARACTER_MENU, MENU_DIFFICULTY as DIFFICULTY_MENU, MENU_SHOT as SHOT_MENU
+from ..client.guard import correct, unlocked_difficulties, unlocked_shots
+from ..game.state import decode_state
 from .test_state import PRACTICE_S1, S1
 
 

@@ -4,13 +4,10 @@ Text tracker: what each stage's gate expects, what's received, and the checks le
 from collections import Counter
 
 from . import captures
-from .Options import ExtraStage, ProgressiveStage, StageUnlock
+from ..Options import ExtraStage, ProgressiveStage, StageUnlock
 from .receive import SHOT_GROUP, goal_reached, practice_lives, stage_open
-from .Rules import goal_key_lock, key_locks
-from .Variables import (
-	CHARACTER_TO_ITEM, CHARACTERS_LIST, DIFFICULTY_LIST, ENDING_EXTRA_ITEM, ENDING_NORMAL_ITEM, SHOT_TO_CHARACTER,
-	SHOT_TYPE_LIST, STAGE4_APPEARANCES, STAGES_LIST, lower_difficulty_needed, lowest_unlocked,
-)
+from ..Rules import goal_key_lock, key_locks
+from ..data import CHARACTER_TO_ITEM, CHARACTERS_LIST, DIFFICULTY_LIST, ENDING_EXTRA_ITEM, ENDING_NORMAL_ITEM, SHOT_TO_CHARACTER, SHOT_TYPE_LIST, STAGE4_APPEARANCES, STAGES_LIST, lower_difficulty_needed, lowest_unlocked
 
 STAGE_OF_CHECK = {check: level for level, checks in enumerate(STAGES_LIST, 1) for check in checks}
 STAGE_OF_CHECK.update({check: 4 for check in STAGE4_APPEARANCES})

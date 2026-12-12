@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from .. import scoredat
+from ..game import scoredat
 
 ROOT = Path(__file__).resolve().parents[2]
 SAVE = ROOT / ".games/sa/scoreth11.dat"

@@ -5,7 +5,7 @@ import pymem.memory
 import pymem.process
 
 from . import perf
-from .Variables import GAME_NAME
+from .addresses import GAME_NAME
 from .probe import log_write
 
 MEM_COMMIT, PAGE_NOACCESS, PAGE_GUARD = 0x1000, 0x01, 0x100

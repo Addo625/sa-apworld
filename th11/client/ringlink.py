@@ -2,7 +2,7 @@
 RingLink (MoF ring_link_loop/on_ringlink): power read each poll -> rings to send, received rings -> power writes.
 One ring is one power unit (0.05), the unit MoF sends. Pure, no memory access.
 """
-from . import Variables
+from ..game import addresses
 from .receive import MAX_POWER, in_run
 
 
@@ -21,4 +21,4 @@ def receive(state, amount):
 	if not in_run(state) or state.power is None or not amount:
 		return []
 	power = min(max(state.power + amount, 0), MAX_POWER)
-	return [(Variables.ADDR_POWER, power)] if power != state.power else []
+	return [(addresses.ADDR_POWER, power)] if power != state.power else []

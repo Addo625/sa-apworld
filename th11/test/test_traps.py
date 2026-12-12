@@ -2,11 +2,12 @@ import struct
 import unittest
 from unittest import mock
 
-from .. import TRAP_OPTIONS, Variables
+from .. import TRAP_OPTIONS
+from ..game import addresses
 from .. import test as bases
-from ..probe import float_candidates, read_entry, write_int
-from ..state import GameState
-from ..traps import DRAIN_SECONDS, ENTER_DELAY, SPEED_ENTRIES, TIMED, TrapState, tick
+from ..game.probe import float_candidates, read_entry, write_int
+from ..game.state import GameState
+from ..client.traps import DRAIN_SECONDS, ENTER_DELAY, SPEED_ENTRIES, TIMED, TrapState, tick
 from .test_client import BASE, FakeMemory
 
 FILLER = "+0.05 Power"
@@ -30,25 +31,25 @@ def fired(*names, state=None, speeds=SPEEDS, duration=20):
 
 class TestInstantTraps(unittest.TestCase):
 	def test_half_power(self):
-		self.assertEqual(fired("-50% Power", state=run(power=41))[1], ([(Variables.ADDR_POWER, 20)], None))
+		self.assertEqual(fired("-50% Power", state=run(power=41))[1], ([(addresses.ADDR_POWER, 20)], None))
 
 	def test_life_minus_one(self):
-		self.assertEqual(fired("-1 Life", state=run(lives=3))[1], ([(Variables.ADDR_LIVES, 2)], None))
+		self.assertEqual(fired("-1 Life", state=run(lives=3))[1], ([(addresses.ADDR_LIVES, 2)], None))
 
 	def test_life_never_kills(self):
 		self.assertEqual(fired("-1 Life", state=run(lives=0))[1], ([], None))
 
 	def test_one_trap_per_tick(self):
 		traps, first = fired("-1 Life", "-1 Life", state=run(lives=3))
-		self.assertEqual(first, ([(Variables.ADDR_LIVES, 2)], None))
-		self.assertEqual(tick(traps, LIVE + 0.5, run(lives=2), SPEEDS), ([(Variables.ADDR_LIVES, 1)], None))
+		self.assertEqual(first, ([(addresses.ADDR_LIVES, 2)], None))
+		self.assertEqual(tick(traps, LIVE + 0.5, run(lives=2), SPEEDS), ([(addresses.ADDR_LIVES, 1)], None))
 		self.assertEqual(traps.queue, [])
 
 	def test_power_drain_per_second_then_stops(self):
 		traps, first = fired("Power Drain", state=run(power=40))
-		self.assertEqual(first, ([(Variables.ADDR_POWER, 39)], None))
+		self.assertEqual(first, ([(addresses.ADDR_POWER, 39)], None))
 		self.assertEqual(tick(traps, LIVE + 0.5, run(power=39), SPEEDS), ([], None))  # under a second
-		self.assertEqual(tick(traps, LIVE + 1, run(power=39), SPEEDS), ([(Variables.ADDR_POWER, 38)], None))
+		self.assertEqual(tick(traps, LIVE + 1, run(power=39), SPEEDS), ([(addresses.ADDR_POWER, 38)], None))
 		self.assertEqual(tick(traps, LIVE + DRAIN_SECONDS, run(power=20), SPEEDS), ([], None))
 
 	def test_power_drain_stops_at_zero(self):
@@ -64,7 +65,7 @@ class TestTrapDuration(unittest.TestCase):
 
 	def test_power_drain_lasts_the_duration(self):
 		traps, _ = fired("Power Drain", state=run(power=40), duration=5)
-		self.assertEqual(tick(traps, LIVE + 4, run(power=39), SPEEDS), ([(Variables.ADDR_POWER, 38)], None))
+		self.assertEqual(tick(traps, LIVE + 4, run(power=39), SPEEDS), ([(addresses.ADDR_POWER, 38)], None))
 		self.assertEqual(tick(traps, LIVE + 5, run(power=38), SPEEDS), ([], None))  # over
 
 	def test_freeze_stays_short(self):
@@ -107,7 +108,7 @@ class TestSpeedTraps(unittest.TestCase):
 
 	def test_unreadable_speeds_keep_the_trap_queued(self):
 		traps, first = fired("Freeze", "-1 Life", speeds=None)
-		self.assertEqual(first, ([(Variables.ADDR_LIVES, 2)], None))  # the instant trap goes first
+		self.assertEqual(first, ([(addresses.ADDR_LIVES, 2)], None))  # the instant trap goes first
 		self.assertEqual(traps.queue, ["Freeze"])
 		self.assertEqual(tick(traps, LIVE + 1, run(), SPEEDS), ([], (0, 0, 0, 0)))
 
@@ -119,24 +120,24 @@ class TestSpeedTraps(unittest.TestCase):
 	def test_speed_entries_from_probe(self):
 		"""The entries (from static disassembly, 35) read and write int32 speeds in the player object."""
 		player = 0x3000000
-		addresses = [player + offset for offset in (0x890, 0x894, 0x898, 0x89C)]
+		fields = [player + offset for offset in (0x890, 0x894, 0x898, 0x89C)]
 		memory = FakeMemory()
-		memory.set(BASE + Variables.ADDR_PLAYER_PTR, player.to_bytes(4, "little"))
-		for address, value in zip(addresses, SPEEDS):
+		memory.set(BASE + addresses.ADDR_PLAYER_PTR, player.to_bytes(4, "little"))
+		for address, value in zip(fields, SPEEDS):
 			memory.set(address, value.to_bytes(4, "little"))
-		speeds = tuple(read_entry(memory, getattr(Variables, name)) for name in SPEED_ENTRIES)
+		speeds = tuple(read_entry(memory, getattr(addresses, name)) for name in SPEED_ENTRIES)
 		self.assertEqual(speeds, SPEEDS)
 		traps, (_, frozen) = fired("Freeze", speeds=speeds)
 		_, restored = tick(traps, LIVE + TIMED["Freeze"], run(), frozen)
 		for values in (frozen, restored):
 			for name, value in zip(SPEED_ENTRIES, values):
-				write_int(memory, getattr(Variables, name), value)
-		self.assertEqual(memory.writes, [(a, bytes(4)) for a in addresses] + [
-			(a, v.to_bytes(4, "little")) for a, v in zip(addresses, SPEEDS)])
+				write_int(memory, getattr(addresses, name), value)
+		self.assertEqual(memory.writes, [(a, bytes(4)) for a in fields] + [
+			(a, v.to_bytes(4, "little")) for a, v in zip(fields, SPEEDS)])
 
 
 class TestUnsourcedSpeeds(unittest.TestCase):
-	@mock.patch.object(Variables, "ADDR_SPEED_FOCUS", None)
+	@mock.patch.object(addresses, "ADDR_SPEED_FOCUS", None)
 	def test_unsourced_speeds_drop_the_trap(self):
 		traps, first = fired("Freeze", speeds=None)
 		self.assertEqual(first, ([], None))
@@ -150,7 +151,7 @@ class TestTrapQueue(unittest.TestCase):
 		self.assertEqual(tick(traps, T0, run(in_game=False), None), ([], None))
 		self.assertEqual(tick(traps, T0 + 1, run(lives=-1), None), ([], None))  # game over isn't a run
 		self.assertEqual(tick(traps, T0 + 2, run(), None), ([], None))  # entered: waits ENTER_DELAY
-		self.assertEqual(tick(traps, T0 + 2 + ENTER_DELAY, run(lives=3), None), ([(Variables.ADDR_LIVES, 2)], None))
+		self.assertEqual(tick(traps, T0 + 2 + ENTER_DELAY, run(lives=3), None), ([(addresses.ADDR_LIVES, 2)], None))
 		self.assertEqual(traps.queue, [])
 
 

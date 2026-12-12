@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from .. import perf
+from ..game import perf
 
 FRAMETIMES = Path(__file__).resolve().parents[2] / "tools" / "frametimes.py"
 FREQUENCY = 1_000_000  # 1 tick = 1 us in the fake captures
@@ -71,7 +71,7 @@ class TestTrace(unittest.TestCase):
 	def test_game_freeze_is_traced(self):
 		"""The suspend span covers the whole freeze, so a stutter can be blamed on it."""
 		import ctypes
-		from ..gameController import gameController
+		from ..game.memory import gameController
 		controller = object.__new__(gameController)
 		controller.pm = mock.Mock(process_handle=1)
 		perf.start()

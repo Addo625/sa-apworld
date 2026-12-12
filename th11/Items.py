@@ -2,7 +2,7 @@ from typing import Dict, NamedTuple
 
 from BaseClasses import Item, ItemClassification
 
-from .Variables import *
+from .data import ALL_CHARACTERS_LIST, DISPLAY_NAME, STARTING_ID
 
 
 class TItem(Item):

@@ -5,9 +5,10 @@ import sys
 import unittest
 from pathlib import Path
 
-from .. import Variables
-from ..patching import PatchMismatch, safe_patch
-from ..probe import format_probe, memsearch, parse_address, parse_pattern, ptrscan
+from .. import data
+from ..game import addresses
+from ..game.patching import PatchMismatch, safe_patch
+from ..game.probe import format_probe, memsearch, parse_address, parse_pattern, ptrscan
 
 BASE = 0x400000
 CAPTURE_ENTRIES = ["ADDR_SPELL_CARDS"]
@@ -59,37 +60,37 @@ class TestProbe(unittest.TestCase):
 		])
 
 	def test_probe_table_covers_every_address(self):
-		self.assertIn("ADDR_LIVES", Variables.PROBE_TABLE)
-		self.assertEqual(set(Variables.PROBE_TABLE), {name for name in vars(Variables) if name.startswith("ADDR_")})
+		self.assertIn("ADDR_LIVES", addresses.PROBE_TABLE)
+		self.assertEqual(set(addresses.PROBE_TABLE), {name for name in vars(addresses) if name.startswith("ADDR_")})
 
 	def test_capture_entries_present(self):
 		for name in CAPTURE_ENTRIES:
-			self.assertIn(name, Variables.PROBE_TABLE)
+			self.assertIn(name, addresses.PROBE_TABLE)
 
 	def test_probe_lists_capture_entries(self):
 		memory = FakeMemory()
 		memory.set(BASE + 0xA8EBC, (0x14AF998).to_bytes(4, "little"))
 		memory.set(0x14AF998 + 0x66C, (5).to_bytes(4, "little"))
-		lines = format_probe(memory, Variables.PROBE_TABLE).splitlines()
+		lines = format_probe(memory, addresses.PROBE_TABLE).splitlines()
 		self.assertIn("ADDR_SPELL_CARDS = 5 (addr 0x014B0004)", lines)
 
 
 class TestSelftest(unittest.TestCase):
 	"""/selftest and the attach line: which th11.exe this is, and whether each patch site holds what the client expects."""
 	def test_build_names(self):
-		from ..patching import build_name
+		from ..game.patching import build_name
 		self.assertEqual(build_name("2978B17F6184D100D249D4311348DD30C5C32EC75C014B667A525B797D3D8813"), "v1.00a (original)")
 		self.assertIn("Steam", build_name("47cbcfdba984e32ba2887bc0a8c35e21aa8a039c1d87675da8493544d86e2a42"))
 		self.assertIsNone(build_name("00" * 32))
 
 	def test_sites_original_patched_or_changed(self):
-		from ..patching import selftest
+		from ..game.patching import selftest
 		memory = FakeMemory()
-		for name, original in Variables.EXPECTED_BYTES.items():
-			memory.set(BASE + getattr(Variables, name), original)
+		for name, original in addresses.EXPECTED_BYTES.items():
+			memory.set(BASE + getattr(addresses, name), original)
 		self.assertTrue(all("OK (original game code)" in line for line in selftest(memory)))
-		memory.set(BASE + Variables.ADDR_PRACTICE_STARTING_LIVES, Variables.PRACTICE_STARTING_LIVES_CODE(3))
-		memory.set(BASE + Variables.ADDR_SOUND_HACK_1, b"\x90" * 5)  # someone else's patch
+		memory.set(BASE + addresses.ADDR_PRACTICE_STARTING_LIVES, addresses.PRACTICE_STARTING_LIVES_CODE(3))
+		memory.set(BASE + addresses.ADDR_SOUND_HACK_1, b"\x90" * 5)  # someone else's patch
 		lines = {line.split(" ")[0]: line for line in selftest(memory)}
 		self.assertIn("already patched by this client", lines["ADDR_PRACTICE_STARTING_LIVES"])
 		self.assertIn("CHANGED by something else", lines["ADDR_SOUND_HACK_1"])
@@ -157,13 +158,13 @@ class TestPatchSites(unittest.TestCase):
 		def target(rva, code_bytes, at):  # the E8/E9 at code_bytes[at], placed at rva
 			return rva + at + 5 + int.from_bytes(code_bytes[at + 1:at + 5], "little", signed=True)
 
-		hook, cave, cave_code = Variables.ADDR_SOUND_HACK_1, Variables.ADDR_SOUND_HACK_2, Variables.SOUND_CAVE
+		hook, cave, cave_code = addresses.ADDR_SOUND_HACK_1, addresses.ADDR_SOUND_HACK_2, addresses.SOUND_CAVE
 		self.assertLessEqual(cave + len(cave_code), 0x1000 + 0x8A000)
 		for name in ("ADDR_SOUND_HACK_1", "ADDR_SOUND_HACK_2"):
-			expected = Variables.EXPECTED_BYTES[name]
-			self.assertEqual(code(getattr(Variables, name), len(expected)), expected)
-		self.assertEqual(target(hook, Variables.EXPECTED_BYTES["ADDR_SOUND_HACK_1"], 0), 0x4A340)  # sound queue update
-		self.assertEqual(target(hook, Variables.SOUND_HOOK, 0), cave)
+			expected = addresses.EXPECTED_BYTES[name]
+			self.assertEqual(code(getattr(addresses, name), len(expected)), expected)
+		self.assertEqual(target(hook, addresses.EXPECTED_BYTES["ADDR_SOUND_HACK_1"], 0), 0x4A340)  # sound queue update
+		self.assertEqual(target(hook, addresses.SOUND_HOOK, 0), cave)
 		self.assertEqual(code(0x4A340, 3), bytes.fromhex("83 ec 08"))  # sub esp, 8: its entry
 		self.assertEqual(target(cave, cave_code, 0x15), 0x4A1E0)  # play sound esi
 		self.assertEqual(code(0x4A1E0, 9), bytes.fromhex("57 0f bf 3c f5 f6 34 4a 00"))  # push edi; movsx edi, [0x4A34F6 + esi*8]
@@ -173,7 +174,7 @@ class TestPatchSites(unittest.TestCase):
 		self.assertEqual(cave_code[0x28], 0x61)  # popad, where both jz land
 		self.assertEqual(cave + 0x0B + cave_code[0x0A], cave + 0x28)
 		self.assertEqual(cave + 0x23 + cave_code[0x22], cave + 0x28)
-		sound_id = (BASE + Variables.ADDR_CUSTOM_SOUND_ID).to_bytes(4, "little")
+		sound_id = (BASE + addresses.ADDR_CUSTOM_SOUND_ID).to_bytes(4, "little")
 		self.assertEqual((cave_code[3:7], cave_code[0x0D:0x11]), (sound_id, sound_id))
 
 	@unittest.skipUnless(GAME.exists(), ".games/ is gitignored")
@@ -182,11 +183,11 @@ class TestPatchSites(unittest.TestCase):
 		the 10-byte mov before it ends at the hook and the next call starts right after it."""
 		exe = GAME.read_bytes()
 		code = lambda rva, size: exe[rva - 0x1000 + 0x400:][:size]
-		hook, cave = Variables.ADDR_SOUND_HACK_1, Variables.SOUND_CAVE
+		hook, cave = addresses.ADDR_SOUND_HACK_1, addresses.SOUND_CAVE
 		self.assertEqual(code(hook - 10, 2), bytes.fromhex("c7 05"))  # mov dword [0x4C37D8], 3
 		self.assertEqual(code(hook, 5), b"\xe8" + (0x4A340 - hook - 5).to_bytes(4, "little"))
 		self.assertEqual(code(hook + 5, 1), b"\xe8")  # call 0x42B8E0
-		tail = Variables.ADDR_SOUND_HACK_2 + len(cave) - 5
+		tail = addresses.ADDR_SOUND_HACK_2 + len(cave) - 5
 		self.assertEqual(cave[-5:], b"\xe9" + (0x4A340 - tail - 5).to_bytes(4, "little", signed=True))
 
 	@unittest.skipUnless(GAME.exists(), ".games/ is gitignored")
@@ -194,7 +195,7 @@ class TestPatchSites(unittest.TestCase):
 		"""42: no rel8/rel32 jump or call in .text, and no absolute pointer anywhere in the file, lands inside the hooked
 		call. A byte scan, not a disassembly, so it over-reports; it found nothing."""
 		exe = GAME.read_bytes()
-		inside = range(BASE + Variables.ADDR_SOUND_HACK_1 + 1, BASE + Variables.ADDR_SOUND_HACK_1 + 5)
+		inside = range(BASE + addresses.ADDR_SOUND_HACK_1 + 1, BASE + addresses.ADDR_SOUND_HACK_1 + 5)
 		start, end = 0x400, 0x400 + 0x8A000
 		va = lambda offset: BASE + offset - 0x400 + 0x1000
 		hits = []
@@ -215,26 +216,26 @@ class TestPatchSites(unittest.TestCase):
 		"""33: the any-shot Extra check and the shot select's Extra row test bit 0x10 at [0x4A8EBC] + 0x2DDF0 (+ char * 3)."""
 		exe = GAME.read_bytes()
 		code = lambda rva, size: exe[rva - 0x1000 + 0x400:][:size]
-		save, offset = Variables.ADDR_EXTRA_UNLOCK
+		save, offset = addresses.ADDR_EXTRA_UNLOCK
 		pointer, field = (BASE + save).to_bytes(4, "little"), offset.to_bytes(4, "little")
-		bit = bytes([Variables.EXTRA_UNLOCK_BIT])
+		bit = bytes([addresses.EXTRA_UNLOCK_BIT])
 		# mov eax, [save]; mov cl, 0x10; test [eax + field], cl
 		self.assertEqual(code(0x39350, 13), b"\xa1" + pointer + b"\xb1" + bit + b"\x84\x88" + field)
 		# mov eax, [character]; mov edx, [save]; lea ecx, [edx + eax * 2]; add ecx, eax; test byte [ecx + field], 0x10
 		self.assertEqual(code(0x3D0DF, 23), bytes.fromhex("a1 10 57 4a 00 8b 15") + pointer + bytes.fromhex("8d 0c 42 03 c8 f6 81") + field + bit)
 
 	def test_patch_sites_have_expected_bytes(self):
-		for name, expected in Variables.EXPECTED_BYTES.items():
-			self.assertIn(name, Variables.PROBE_TABLE)
-			if getattr(Variables, name) is not None:
+		for name, expected in addresses.EXPECTED_BYTES.items():
+			self.assertIn(name, addresses.PROBE_TABLE)
+			if getattr(addresses, name) is not None:
 				self.assertTrue(expected, f"{name} has an address but no EXPECTED_BYTES")
 
 	@unittest.skipUnless(THCRAP.exists(), ".games/ is gitignored")
 	def test_patch_sites_dont_overlap_thcrap(self):
 		ranges = thcrap_ranges()
 		self.assertGreater(len(ranges), 20)  # the parse found the binhacks and breakpoints
-		for name, expected in Variables.EXPECTED_BYTES.items():
-			offset = getattr(Variables, name)
+		for name, expected in addresses.EXPECTED_BYTES.items():
+			offset = getattr(addresses, name)
 			if offset is None:
 				continue
 			start, end = BASE + offset, BASE + offset + len(expected)
@@ -276,12 +277,12 @@ def game_memory(lives=2, boss=0, **fields):
 	from .test_state import PRACTICE_S1
 	memory, manager = FakeMemory(), 0x3000000
 	for name, value in {**PRACTICE_S1, "ADDR_ENEMY_MANAGER": manager, "ADDR_LIVES": lives, **fields}.items():
-		entry = getattr(Variables, name)
+		entry = getattr(addresses, name)
 		if isinstance(entry, int) and value is not None:
 			memory.set(BASE + entry, value.to_bytes(4, "little", signed=True))
-	memory.set(manager + Variables.ADDR_IS_BOSS_PRESENT[1], boss.to_bytes(4, "little"))
+	memory.set(manager + addresses.ADDR_IS_BOSS_PRESENT[1], boss.to_bytes(4, "little"))
 	for site in ("ADDR_SOUND_HACK_1", "ADDR_SOUND_HACK_2"):  # vanilla code, so the sound cave installs
-		memory.set(BASE + getattr(Variables, site), Variables.EXPECTED_BYTES[site])
+		memory.set(BASE + getattr(addresses, site), addresses.EXPECTED_BYTES[site])
 	return memory
 
 
@@ -292,12 +293,12 @@ UNLOCKED = ("Reimu A - Yukari", "Lower Difficulty", "Lower Difficulty")
 def menu_memory(menu, cursor):
 	"""FakeMemory on a menu (probe 06 S1): menu object with its id and cursor, no stage."""
 	memory, menu_object = FakeMemory(), 0x3100000
-	memory.set(BASE + Variables.ADDR_MENU_PTR, menu_object.to_bytes(4, "little"))
-	memory.set(BASE + Variables.ADDR_ENEMY_MANAGER, bytes(4))
+	memory.set(BASE + addresses.ADDR_MENU_PTR, menu_object.to_bytes(4, "little"))
+	memory.set(BASE + addresses.ADDR_ENEMY_MANAGER, bytes(4))
 	for site in ("ADDR_PRACTICE_STARTING_LIVES", "ADDR_NORMAL_CONTINUE_LIVES", "ADDR_PRACTICE_STARTING_POWER"):  # vanilla code
-		memory.set(BASE + getattr(Variables, site), Variables.EXPECTED_BYTES[site])
-	memory.set(menu_object + Variables.ADDR_MENU[1], menu.to_bytes(4, "little"))
-	memory.set(menu_object + Variables.ADDR_MENU_CURSOR[1], cursor.to_bytes(4, "little"))
+		memory.set(BASE + getattr(addresses, site), addresses.EXPECTED_BYTES[site])
+	memory.set(menu_object + addresses.ADDR_MENU[1], menu.to_bytes(4, "little"))
+	memory.set(menu_object + addresses.ADDR_MENU_CURSOR[1], cursor.to_bytes(4, "little"))
 	return memory
 
 
@@ -309,14 +310,14 @@ def received(*names):
 
 class TestClientLoop(unittest.IsolatedAsyncioTestCase):
 	def context(self, *items, sound=False):
-		from ..Client import TouhouContext
+		from ..client.context import TouhouContext
 		ctx = TouhouContext()  # needs the running loop
 		ctx.patch_practice_lives = lambda controller, lives: None  # tested on its own (49)
 		ctx.patch_practice_power = lambda controller, power: None  # tested on its own (80)
 		ctx.patch_continue_lives = lambda controller, lives: None  # tested on its own (34, 80)
 		ctx.item_sound = sound
 		ctx.slot = 1
-		ctx.missing_locations = set(range(Variables.STARTING_ID, Variables.STARTING_ID + 1000))
+		ctx.missing_locations = set(range(data.STARTING_ID, data.STARTING_ID + 1000))
 		ctx.items_received = received(*items)
 		ctx.stored_data.update(dict.fromkeys(ctx.count_keys()))  # the server's counts arrived, none stored yet (91)
 		ctx.sent, ctx.counts_sent = [], []  # counts_sent: the item/trap counts stored on the server (91)
@@ -363,7 +364,7 @@ class TestClientLoop(unittest.IsolatedAsyncioTestCase):
 		midboss_up = game_memory(lives=2, boss=0x3100000)
 		prev, runs = await ctx.poll(midboss_up, None, 0)
 		self.assertEqual(ctx.sent, [])
-		self.assertEqual(midboss_up.writes[0], (BASE + Variables.ADDR_LIVES, (3).to_bytes(4, "little")))  # then its sound
+		self.assertEqual(midboss_up.writes[0], (BASE + addresses.ADDR_LIVES, (3).to_bytes(4, "little")))  # then its sound
 		midboss_gone = game_memory(lives=3)
 		state, runs = await ctx.poll(midboss_gone, prev, runs)
 		self.assertEqual(ctx.sent, [{"cmd": "LocationChecks", "locations": (location_table["[Reimu] Kisume - Midboss"],)}])
@@ -373,7 +374,7 @@ class TestClientLoop(unittest.IsolatedAsyncioTestCase):
 
 	async def test_restarted_client_applies_items_once(self):
 		"""91: the server keeps how many items were applied and traps queued, so a restarted client gives nothing twice."""
-		lives = BASE + Variables.ADDR_LIVES
+		lives = BASE + addresses.ADDR_LIVES
 		names = (*UNLOCKED, "+1 Life", "-1 Life", "+1 Life")
 
 		async def restart(stored):
@@ -401,7 +402,7 @@ class TestClientLoop(unittest.IsolatedAsyncioTestCase):
 	async def test_run_start_waits_for_the_counts(self):
 		"""93: a Practice run that starts before the server's counts arrive still counts as started once they do, so
 		the items its init already gave aren't added again (batch 50 R4's 2 lives becoming 4)."""
-		lives = BASE + Variables.ADDR_LIVES
+		lives = BASE + addresses.ADDR_LIVES
 		ctx = self.context(*UNLOCKED, "+1 Life", "+1 Life")
 		ctx.slot_data = {"mode": 0}
 		for key in ctx.count_keys():
@@ -435,17 +436,17 @@ class TestClientLoop(unittest.IsolatedAsyncioTestCase):
 		ends without a rise sends nothing. 68: "captured before" is only what this seed stored on the server (any
 		difficulty, any of the character's shots); captures the save had before the seed don't block."""
 		from ..Locations import location_table
-		from .. import scoredat
+		from ..game import scoredat
 		save, spell = 0x5000000, 0x5800000
 
 		async def run(start, end, card=1, stored=None, reimu_b=0, hard=0, **slot):
 			"""Card `card` runs with Reimu A's count `start`, then ends at `end` -> the LocationChecks sent."""
 			memory = game_memory(lives=2)
-			memory.set(BASE + Variables.ADDR_SPELL_CARDS[0], save.to_bytes(4, "little"))
-			memory.set(BASE + Variables.ADDR_SPELL_ID[0], spell.to_bytes(4, "little"))
-			memory.set(spell + Variables.ADDR_SPELL_ID[1], card.to_bytes(4, "little"))
-			table = save + Variables.ADDR_SPELL_CARDS[1]
-			for shot in Variables.SHOT_TYPE_LIST[:3]:
+			memory.set(BASE + addresses.ADDR_SPELL_CARDS[0], save.to_bytes(4, "little"))
+			memory.set(BASE + addresses.ADDR_SPELL_ID[0], spell.to_bytes(4, "little"))
+			memory.set(spell + addresses.ADDR_SPELL_ID[1], card.to_bytes(4, "little"))
+			table = save + addresses.ADDR_SPELL_CARDS[1]
+			for shot in data.SHOT_TYPE_LIST[:3]:
 				for other in range(6):
 					memory.set(captures_address(table, shot, other), bytes(4))
 			memory.set(captures_address(table, "Reimu A", 0), hard.to_bytes(4, "little"))
@@ -455,12 +456,12 @@ class TestClientLoop(unittest.IsolatedAsyncioTestCase):
 			ctx.stored_data[ctx.capture_key()] = stored
 			state, runs = None, 0
 			for active, count in [(1, start), (0, end)]:
-				memory.set(spell + Variables.ADDR_SPELL_FLAGS[1], active.to_bytes(4, "little"))
+				memory.set(spell + addresses.ADDR_SPELL_FLAGS[1], active.to_bytes(4, "little"))
 				memory.set(captures_address(table, "Reimu A", card), count.to_bytes(4, "little"))
 				state, runs = await ctx.poll(memory, state, runs)
 			return [msg for msg in ctx.sent if msg["cmd"] == "LocationChecks"]
 
-		from ..captures import count_address as captures_address
+		from ..client.captures import count_address as captures_address
 		capture = [{"cmd": "LocationChecks", "locations": (location_table["[Reimu] Stage 1 - Capture 1"],)}]
 		self.assertEqual(await run(0, 1), capture)
 		self.assertEqual(await run(0, 0), [])  # failed: the count didn't move
@@ -476,23 +477,23 @@ class TestClientLoop(unittest.IsolatedAsyncioTestCase):
 		state, runs = await ctx.poll(fight, None, 0)
 		retry = game_memory(lives=2, ADDR_GAME_FLAGS=0x10, ADDR_SCORE=0, ADDR_POWER=10)
 		await ctx.poll(retry, state, runs)
-		self.assertNotIn(BASE + Variables.ADDR_POWER, [address for address, _ in retry.writes])
+		self.assertNotIn(BASE + addresses.ADDR_POWER, [address for address, _ in retry.writes])
 
 	async def test_poll_plays_item_sound_once(self):
 		from unittest import mock
-		lives = (BASE + Variables.ADDR_LIVES, (3).to_bytes(4, "little"))
-		extend = (BASE + Variables.ADDR_CUSTOM_SOUND_ID, (0x2C).to_bytes(4, "little"))
-		cave = [(BASE + Variables.ADDR_SOUND_HACK_2, Variables.SOUND_CAVE), (BASE + Variables.ADDR_SOUND_HACK_1, Variables.SOUND_HOOK)]
+		lives = (BASE + addresses.ADDR_LIVES, (3).to_bytes(4, "little"))
+		extend = (BASE + addresses.ADDR_CUSTOM_SOUND_ID, (0x2C).to_bytes(4, "little"))
+		cave = [(BASE + addresses.ADDR_SOUND_HACK_2, addresses.SOUND_CAVE), (BASE + addresses.ADDR_SOUND_HACK_1, addresses.SOUND_HOOK)]
 		ctx, memory = self.context("+1 Life", sound=True), game_memory(lives=2)
 		await ctx.poll(memory, None, 0)
 		self.assertEqual(memory.writes, [lives] + cave + [extend])  # lives first: the cave redraws them with the sound
 		memory.writes.clear()
 		await ctx.poll(memory, None, 0)  # applied already: no second sound
 		self.assertEqual(memory.writes, [])
-		memory.set(BASE + Variables.ADDR_LIVES, (2).to_bytes(4, "little"))
+		memory.set(BASE + addresses.ADDR_LIVES, (2).to_bytes(4, "little"))
 		await self.context("+1 Life", sound=True).poll(memory, None, 0)  # a restarted client, same game: the cave stays
 		self.assertEqual(memory.writes, [lives, extend])
-		with mock.patch.multiple(Variables, ADDR_CUSTOM_SOUND_ID=None), mock.patch.dict(Variables.PROBE_TABLE, {"ADDR_CUSTOM_SOUND_ID": None}):
+		with mock.patch.multiple(addresses, ADDR_CUSTOM_SOUND_ID=None), mock.patch.dict(addresses.PROBE_TABLE, {"ADDR_CUSTOM_SOUND_ID": None}):
 			memory = game_memory(lives=2)
 			with self.assertLogs("Client", "INFO") as logs:
 				await self.context("+1 Life", sound=True).poll(memory, None, 0)
@@ -500,50 +501,50 @@ class TestClientLoop(unittest.IsolatedAsyncioTestCase):
 			self.assertEqual(memory.writes, [lives])
 
 	async def test_item_sound_on_by_default(self):
-		from ..Client import TouhouContext
+		from ..client.context import TouhouContext
 		self.assertTrue(TouhouContext().item_sound)  # batch 50 R2: the suspended hook install no longer crashes
 
 	async def test_item_sound_off_writes_no_cave(self):
 		memory = game_memory(lives=2)
 		await self.context("+1 Life").poll(memory, None, 0)
-		self.assertEqual(memory.writes, [(BASE + Variables.ADDR_LIVES, (3).to_bytes(4, "little"))])  # no cave, hook or sound id
+		self.assertEqual(memory.writes, [(BASE + addresses.ADDR_LIVES, (3).to_bytes(4, "little"))])  # no cave, hook or sound id
 
 	async def test_sound_cave_refuses_unexpected_code(self):
 		memory = game_memory(lives=2)
-		memory.set(BASE + Variables.ADDR_SOUND_HACK_2, b"\xcc" * len(Variables.SOUND_CAVE))  # slack used by something else
+		memory.set(BASE + addresses.ADDR_SOUND_HACK_2, b"\xcc" * len(addresses.SOUND_CAVE))  # slack used by something else
 		with self.assertLogs("Client", "ERROR") as logs:
 			await self.context("+1 Life", sound=True).poll(memory, None, 0)
 		self.assertIn("not played, unexpected game code", "\n".join(logs.output))
-		self.assertEqual(memory.writes, [(BASE + Variables.ADDR_LIVES, (3).to_bytes(4, "little"))])  # no cave, no sound id
+		self.assertEqual(memory.writes, [(BASE + addresses.ADDR_LIVES, (3).to_bytes(4, "little"))])  # no cave, no sound id
 
 	async def test_poll_fires_trap_once(self):
 		from unittest import mock
-		from .. import traps
+		from ..client import traps
 		ctx = self.context("-1 Life")
 		with mock.patch.object(traps, "ENTER_DELAY", 0):
 			memory = game_memory(lives=2)
 			await ctx.poll(memory, None, 0)
-			self.assertEqual(memory.writes, [(BASE + Variables.ADDR_LIVES, (1).to_bytes(4, "little"))])
+			self.assertEqual(memory.writes, [(BASE + addresses.ADDR_LIVES, (1).to_bytes(4, "little"))])
 			memory = game_memory(lives=1)
 			await ctx.poll(memory, None, 0)  # not replayed
 			self.assertEqual(memory.writes, [])
 
 	async def test_trap_life_requests_redraw(self):
 		from unittest import mock
-		from .. import traps
-		lives = (BASE + Variables.ADDR_LIVES, (2).to_bytes(4, "little"))
-		sound = (BASE + Variables.ADDR_CUSTOM_SOUND_ID, (Variables.SOUND_IDS["trap"]).to_bytes(4, "little"))
+		from ..client import traps
+		lives = (BASE + addresses.ADDR_LIVES, (2).to_bytes(4, "little"))
+		sound = (BASE + addresses.ADDR_CUSTOM_SOUND_ID, (addresses.SOUND_IDS["trap"]).to_bytes(4, "little"))
 		with mock.patch.object(traps, "ENTER_DELAY", 0):
 			memory = game_memory(lives=3)
 			await self.context("-1 Life", sound=True).poll(memory, None, 0)
-			self.assertEqual([w for w in memory.writes if w[0] not in (BASE + Variables.ADDR_SOUND_HACK_1, BASE + Variables.ADDR_SOUND_HACK_2)], [lives, sound])
+			self.assertEqual([w for w in memory.writes if w[0] not in (BASE + addresses.ADDR_SOUND_HACK_1, BASE + addresses.ADDR_SOUND_HACK_2)], [lives, sound])
 			memory = game_memory(lives=3)
 			await self.context("-1 Life").poll(memory, None, 0)  # /itemsound off: the value only
 			self.assertEqual(memory.writes, [lives])
 
 	async def test_trap_life_never_negative(self):
 		from unittest import mock
-		from .. import traps
+		from ..client import traps
 		with mock.patch.object(traps, "ENTER_DELAY", 0):
 			memory = game_memory(lives=0)
 			await self.context("-1 Life").poll(memory, None, 0)
@@ -552,28 +553,28 @@ class TestClientLoop(unittest.IsolatedAsyncioTestCase):
 	async def test_every_trap_buzzes_when_it_begins(self):
 		"""84: a speed trap buzzes the moment it starts; while it waits (speeds unreadable, or another trap on), silence."""
 		from unittest import mock
-		from .. import traps
-		buzz = (BASE + Variables.ADDR_CUSTOM_SOUND_ID, Variables.SOUND_IDS["trap"].to_bytes(4, "little"))
+		from ..client import traps
+		buzz = (BASE + addresses.ADDR_CUSTOM_SOUND_ID, addresses.SOUND_IDS["trap"].to_bytes(4, "little"))
 		with mock.patch.object(traps, "ENTER_DELAY", 0):
 			memory = game_memory(lives=3)
 			ctx = self.context("No Focus", sound=True)
 			await ctx.poll(memory, None, 0)  # no player object: the speeds are unreadable, so it waits
 			self.assertNotIn(buzz, memory.writes)
 			player = 0x3200000
-			memory.set(BASE + Variables.ADDR_PLAYER_PTR, player.to_bytes(4, "little"))
+			memory.set(BASE + addresses.ADDR_PLAYER_PTR, player.to_bytes(4, "little"))
 			for entry, speed in zip(traps.SPEED_ENTRIES, (576, 256, 407, 181)):
-				memory.set(player + getattr(Variables, entry)[1], speed.to_bytes(4, "little"))
+				memory.set(player + getattr(addresses, entry)[1], speed.to_bytes(4, "little"))
 			await ctx.poll(memory, None, 0)
 			self.assertIn(buzz, memory.writes)
 
 	async def test_poll_trap_sees_item_written_same_tick(self):
 		from unittest import mock
-		from .. import traps
+		from ..client import traps
 		ctx = self.context("+1 Life", "-1 Life")
 		with mock.patch.object(traps, "ENTER_DELAY", 0):
 			memory = game_memory(lives=2)
 			await ctx.poll(memory, None, 0)
-		lives = [int.from_bytes(data, "little") for address, data in memory.writes if address == BASE + Variables.ADDR_LIVES]
+		lives = [int.from_bytes(data, "little") for address, data in memory.writes if address == BASE + addresses.ADDR_LIVES]
 		self.assertEqual(lives, [3, 2])
 
 	async def test_poll_maps_checks_with_slot_data(self):
@@ -631,7 +632,7 @@ class TestClientLoop(unittest.IsolatedAsyncioTestCase):
 
 	async def test_locked_run_buzzes_once(self):
 		"""86: a run on anything locked plays the menu buzzer once at its start; an unlocked run doesn't."""
-		buzz = (BASE + Variables.ADDR_CUSTOM_SOUND_ID, Variables.SOUND_IDS["trap"].to_bytes(4, "little"))
+		buzz = (BASE + addresses.ADDR_CUSTOM_SOUND_ID, addresses.SOUND_IDS["trap"].to_bytes(4, "little"))
 		ctx = self.context("Reimu B - Suika", "Lower Difficulty", "Lower Difficulty", sound=True)
 		prev, runs = await ctx.poll(menu_memory(menu=3, cursor=1), None, 0)
 		memory = game_memory()
@@ -677,9 +678,9 @@ class TestClientLoop(unittest.IsolatedAsyncioTestCase):
 
 		def stage3(boss=0, card=None):
 			memory = game_memory(boss=boss, ADDR_STAGE=3)
-			memory.set(BASE + Variables.ADDR_SPELL_ID[0], spell.to_bytes(4, "little"))
-			memory.set(spell + Variables.ADDR_SPELL_ID[1], (card or 0).to_bytes(4, "little"))
-			memory.set(spell + Variables.ADDR_SPELL_FLAGS[1], (Variables.SPELL_ACTIVE if card is not None else 0).to_bytes(4, "little"))
+			memory.set(BASE + addresses.ADDR_SPELL_ID[0], spell.to_bytes(4, "little"))
+			memory.set(spell + addresses.ADDR_SPELL_ID[1], (card or 0).to_bytes(4, "little"))
+			memory.set(spell + addresses.ADDR_SPELL_FLAGS[1], (addresses.SPELL_ACTIVE if card is not None else 0).to_bytes(4, "little"))
 			return memory
 
 		prev, runs = await ctx.poll(stage3(), None, 0)
@@ -701,9 +702,9 @@ class TestClientLoop(unittest.IsolatedAsyncioTestCase):
 
 		def stage3(boss=0, card=None):
 			memory = game_memory(boss=boss, ADDR_STAGE=3)
-			memory.set(BASE + Variables.ADDR_SPELL_ID[0], spell.to_bytes(4, "little"))
-			memory.set(spell + Variables.ADDR_SPELL_ID[1], (card or 0).to_bytes(4, "little"))
-			memory.set(spell + Variables.ADDR_SPELL_FLAGS[1], (67 if card is not None else 0).to_bytes(4, "little"))
+			memory.set(BASE + addresses.ADDR_SPELL_ID[0], spell.to_bytes(4, "little"))
+			memory.set(spell + addresses.ADDR_SPELL_ID[1], (card or 0).to_bytes(4, "little"))
+			memory.set(spell + addresses.ADDR_SPELL_FLAGS[1], (67 if card is not None else 0).to_bytes(4, "little"))
 			return memory
 
 		prev, runs = await ctx.poll(stage3(), None, 0)
@@ -720,7 +721,7 @@ class TestClientLoop(unittest.IsolatedAsyncioTestCase):
 
 	async def test_start_run_announces_a_locked_stage_on_entry(self):
 		"""88: a Start run moves on by itself; entering a stage that isn't open logs and buzzes once, an open one doesn't."""
-		buzz = (BASE + Variables.ADDR_CUSTOM_SOUND_ID, Variables.SOUND_IDS["trap"].to_bytes(4, "little"))
+		buzz = (BASE + addresses.ADDR_CUSTOM_SOUND_ID, addresses.SOUND_IDS["trap"].to_bytes(4, "little"))
 		ctx = self.context(*UNLOCKED, "Next Stage", sound=True)
 		ctx.slot_data = {"mode": 0, "stage_unlock": 0, "progressive_stage": 1}  # Stages 1-2 open
 		start = {"ADDR_GAME_FLAGS": 0}
@@ -740,7 +741,7 @@ class TestClientLoop(unittest.IsolatedAsyncioTestCase):
 		ctx = self.context("Reimu A - Yukari", "Lower Difficulty")  # Hard and Lunatic open
 		memory = menu_memory(menu=1, cursor=0)
 		await ctx.poll(memory, None, 0)
-		self.assertEqual(memory.writes, [(0x3100000 + Variables.ADDR_MENU_CURSOR[1], (2).to_bytes(4, "little"))])
+		self.assertEqual(memory.writes, [(0x3100000 + addresses.ADDR_MENU_CURSOR[1], (2).to_bytes(4, "little"))])
 		memory = menu_memory(menu=1, cursor=3)
 		await ctx.poll(memory, None, 0)
 		self.assertEqual(memory.writes, [])
@@ -758,20 +759,20 @@ class TestClientLoop(unittest.IsolatedAsyncioTestCase):
 		ctx.slot_data = {"extra_stage": 2, "stage_unlock": 2}
 		await ctx.poll(memory, None, 0)
 		self.assertEqual(memory.writes, [])  # save struct not loaded: skipped
-		memory.set(BASE + Variables.ADDR_EXTRA_UNLOCK[0], save.to_bytes(4, "little"))
-		memory.set(save + Variables.ADDR_EXTRA_UNLOCK[1], bytes([1, 0, 0, 0, 1, 0]))
+		memory.set(BASE + addresses.ADDR_EXTRA_UNLOCK[0], save.to_bytes(4, "little"))
+		memory.set(save + addresses.ADDR_EXTRA_UNLOCK[1], bytes([1, 0, 0, 0, 1, 0]))
 		await ctx.poll(memory, None, 0)
-		self.assertEqual(memory.writes, [(save + Variables.ADDR_EXTRA_UNLOCK[1], bytes([1, 0, 0, 0, 0x11, 0]))])
+		self.assertEqual(memory.writes, [(save + addresses.ADDR_EXTRA_UNLOCK[1], bytes([1, 0, 0, 0, 0x11, 0]))])
 		memory.writes.clear()
 		await ctx.poll(memory, None, 0)  # already set: no write
 		self.assertEqual(memory.writes, [])
 
 	async def test_practice_unlocks_received_and_keeps_the_save(self):
 		"""47: locking a save's own entries froze boss dialogs. The client only adds received rows to Practice."""
-		from ..receive import PRACTICE_TABLE_SIZE
-		from ..scoredat import CLEAR_SIZE
+		from ..client.receive import PRACTICE_TABLE_SIZE
+		from ..game.scoredat import CLEAR_SIZE
 		save = 0x3200000
-		save_ptr, table = Variables.ADDR_PRACTICE_UNLOCK
+		save_ptr, table = addresses.ADDR_PRACTICE_UNLOCK
 		unlocked_save = bytes([0, 0, 0, 0, 1, 1, 0, 0] * (PRACTICE_TABLE_SIZE // 8))  # every stage cleared and unlocked
 		memory = menu_memory(menu=0, cursor=0)
 		memory.set(BASE + save_ptr, save.to_bytes(4, "little"))
@@ -799,7 +800,8 @@ class TestClientLoop(unittest.IsolatedAsyncioTestCase):
 
 class TestClientIsolation(unittest.TestCase):
 	def test_client_modules_import_without_pymem(self):
-		logic = ["Variables", "probe", "patching", "state", "detect", "guard", "receive", "traps", "deathlink", "Client"]  # Client attaches lazily through gameController
+		logic = ["data", "game.addresses", "game.probe", "game.patching", "game.state", "client.detect", "client.guard",
+			"client.receive", "client.traps", "client.deathlink", "client.context"]  # the context attaches lazily through game.memory
 		package = __package__.rsplit(".", 1)[0]
 		saved = {name: sys.modules.get(name) for name in ["pymem", "kivy"] + [f"{package}.{m}" for m in logic]}
 		try:
@@ -814,8 +816,9 @@ class TestClientIsolation(unittest.TestCase):
 					sys.modules.pop(name, None)
 				else:
 					sys.modules[name] = module
-					if name.startswith(package):  # re-imports rebound the package attribute too
-						setattr(sys.modules[package], name.rsplit(".", 1)[1], module)
+					if name.startswith(package):  # re-imports rebound the parent package's attribute too
+						parent, attribute = name.rsplit(".", 1)
+						setattr(sys.modules[parent], attribute, module)
 
 
 class TestParsePattern(unittest.TestCase):
@@ -848,7 +851,7 @@ class TestParsePattern(unittest.TestCase):
 
 
 def freeze_log(memory):
-	"""memory records ("write", address), "suspend" and "resume" in memory.events, as gameController.suspended runs."""
+	"""memory records ("write", address), "suspend" and "resume" in memory.events, as game.memory's suspended runs."""
 	from contextlib import contextmanager
 	memory.events, original_write = [], memory.write_bytes
 
@@ -873,14 +876,14 @@ class TestCodePatchesFreezeGame(unittest.IsolatedAsyncioTestCase):
 	async def test_hook_written_while_game_is_suspended(self):
 		memory = freeze_log(game_memory(lives=2))
 		await TestClientLoop.context(self, "+1 Life", sound=True).poll(memory, None, 0)
-		for site in (BASE + Variables.ADDR_SOUND_HACK_2, BASE + Variables.ADDR_SOUND_HACK_1):  # the cave, then the hook
+		for site in (BASE + addresses.ADDR_SOUND_HACK_2, BASE + addresses.ADDR_SOUND_HACK_1):  # the cave, then the hook
 			at = memory.events.index(("write", site))
 			self.assertEqual((memory.events[at - 1], memory.events[at + 1]), ("suspend", "resume"))
 
 	def test_patches_write_only_frozen(self):
-		from ..patching import patch_value
+		from ..game.patching import patch_value
 		memory = freeze_log(FakeMemory())
-		site, original, code = BASE + Variables.ADDR_PRACTICE_STARTING_LIVES, Variables.EXPECTED_BYTES["ADDR_PRACTICE_STARTING_LIVES"], Variables.PRACTICE_STARTING_LIVES_CODE
+		site, original, code = BASE + addresses.ADDR_PRACTICE_STARTING_LIVES, addresses.EXPECTED_BYTES["ADDR_PRACTICE_STARTING_LIVES"], addresses.PRACTICE_STARTING_LIVES_CODE
 		memory.set(site, original)
 		patch_value(memory, site, original, code, 3)
 		safe_patch(memory, site, code(3), original)
@@ -898,13 +901,13 @@ class TestCodePatchesFreezeGame(unittest.IsolatedAsyncioTestCase):
 class TestPracticeLivesPatch(unittest.IsolatedAsyncioTestCase):
 	async def test_patched_from_a_menu_with_received_lives(self):
 		"""49: outside a run, the Practice init's lives become the received +1 Life count; once per value."""
-		from ..Client import TouhouContext
+		from ..client.context import TouhouContext
 		ctx = TouhouContext()
 		ctx.slot, ctx.items_received = 1, received("Reimu A - Yukari", "+1 Life", "+1 Life")
 		memory = menu_memory(0, 0)
 		await ctx.poll(memory, None, 0)
-		site = BASE + Variables.ADDR_PRACTICE_STARTING_LIVES
-		self.assertIn((site, Variables.PRACTICE_STARTING_LIVES_CODE(2)), memory.writes)
+		site = BASE + addresses.ADDR_PRACTICE_STARTING_LIVES
+		self.assertIn((site, addresses.PRACTICE_STARTING_LIVES_CODE(2)), memory.writes)
 		memory.writes.clear()
 		await ctx.poll(memory, None, 0)
 		self.assertNotIn(site, [address for address, _ in memory.writes])
@@ -912,18 +915,18 @@ class TestPracticeLivesPatch(unittest.IsolatedAsyncioTestCase):
 	async def test_practice_seed_patches_power_and_extra_lives(self):
 		"""80: in a Practice seed, the run init's power becomes the packs' and its non-Practice lives (Extra's) the
 		Practice lives; a normal seed keeps the game's power and patches continue lives as before."""
-		from ..Client import TouhouContext
+		from ..client.context import TouhouContext
 		ctx = TouhouContext()
 		ctx.slot, ctx.items_received = 1, received("Reimu A - Yukari", "+1 Life", "+0.50 Power", "+0.50 Power")
 		memory = menu_memory(0, 0)
 		await ctx.poll(memory, None, 0)
-		self.assertIn((BASE + Variables.ADDR_PRACTICE_STARTING_POWER, Variables.PRACTICE_STARTING_POWER_CODE(20)), memory.writes)
-		self.assertIn((BASE + Variables.ADDR_NORMAL_CONTINUE_LIVES, Variables.NORMAL_CONTINUE_LIVES_CODE(1)), memory.writes)
+		self.assertIn((BASE + addresses.ADDR_PRACTICE_STARTING_POWER, addresses.PRACTICE_STARTING_POWER_CODE(20)), memory.writes)
+		self.assertIn((BASE + addresses.ADDR_NORMAL_CONTINUE_LIVES, addresses.NORMAL_CONTINUE_LIVES_CODE(1)), memory.writes)
 
 		ctx = TouhouContext()
 		ctx.slot, ctx.slot_data = 1, {"mode": 2}  # normal_static
 		ctx.items_received = received("Reimu A - Yukari", "+1 Life", "+0.50 Power")
 		memory = menu_memory(0, 0)
 		await ctx.poll(memory, None, 0)
-		self.assertNotIn(BASE + Variables.ADDR_PRACTICE_STARTING_POWER, [address for address, _ in memory.writes])
-		self.assertIn((BASE + Variables.ADDR_NORMAL_CONTINUE_LIVES, Variables.NORMAL_CONTINUE_LIVES_CODE(1)), memory.writes)
+		self.assertNotIn(BASE + addresses.ADDR_PRACTICE_STARTING_POWER, [address for address, _ in memory.writes])
+		self.assertIn((BASE + addresses.ADDR_NORMAL_CONTINUE_LIVES, addresses.NORMAL_CONTINUE_LIVES_CODE(1)), memory.writes)

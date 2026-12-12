@@ -4,10 +4,10 @@ Debug and diagnosis commands: memory probes for the probe batches, write logging
 from MultiServer import mark_raw
 from CommonClient import ClientCommandProcessor, logger
 
-from .. import Variables, perf, probe
-from ..Variables import GAME_NAME, PROBE_TABLE
-from ..patching import build_name, selftest
-from ..probe import float_candidates, format_probe, memsearch, parse_address, parse_pattern, ptrscan, read_entry
+from ...game import addresses, perf, probe
+from ...game.addresses import GAME_NAME, PROBE_TABLE
+from ...game.patching import build_name, selftest
+from ...game.probe import float_candidates, format_probe, memsearch, parse_address, parse_pattern, ptrscan, read_entry
 
 MEMSEARCH_CAP = 50
 DATA_SECTION = (0xA2000, 0xCAE40)  # th11.exe .data, base-relative (0x4A2000-0x4CAE40, ticket 28)
@@ -46,7 +46,7 @@ def log_build(controller):
 class DebugCommands(ClientCommandProcessor):
 	def _cmd_probe(self):
 		"""Attach to th11.exe and print every address table entry"""
-		from ..gameController import gameController
+		from ...game.memory import gameController
 		try:
 			controller = gameController()
 		except Exception as e:
@@ -58,7 +58,7 @@ class DebugCommands(ClientCommandProcessor):
 	@mark_raw
 	def _cmd_memsearch(self, pattern_text: str = ""):
 		"""Search th11.exe's memory for hex bytes (spaces ok; `00*12` repeats a byte), or a pattern name from memsearch_patterns.json (tools/scoredat.py --patterns)"""
-		from ..gameController import gameController
+		from ...game.memory import gameController
 		name = pattern_text.strip()
 		try:
 			named = named_patterns()
@@ -83,7 +83,7 @@ class DebugCommands(ClientCommandProcessor):
 
 	def _cmd_peek(self, hex_address: str = "", count: str = "16"):
 		"""Print count bytes at a hex address; offsets allowed, e.g. 029605CC-5A4 (count is decimal)"""
-		from ..gameController import gameController
+		from ...game.memory import gameController
 		try:
 			address, count = parse_address(hex_address), int(count)
 		except ValueError:
@@ -99,7 +99,7 @@ class DebugCommands(ClientCommandProcessor):
 
 	def _cmd_poke(self, hex_address: str = "", hex_bytes: str = ""):
 		"""Debug: write hex bytes at a hex address (offsets allowed: 029605CC+45), only as a probe request says"""
-		from ..gameController import gameController
+		from ...game.memory import gameController
 		try:
 			address, data = parse_address(hex_address), bytes.fromhex(hex_bytes)
 		except ValueError:
@@ -119,7 +119,7 @@ class DebugCommands(ClientCommandProcessor):
 
 	def _cmd_ptrscan(self, hex_address: str = "", hex_range: str = "1000"):
 		"""List static pointers in th11.exe's .data into [address - range, address] (find a heap struct's owner)"""
-		from ..gameController import gameController
+		from ...game.memory import gameController
 		try:
 			target, window = parse_address(hex_address), int(hex_range, 16)
 		except ValueError:
@@ -139,10 +139,10 @@ class DebugCommands(ClientCommandProcessor):
 
 	def _cmd_playerfloats(self, count: str = "1000"):
 		"""Print speed-like floats in the first count (hex) bytes of the player object, to find its speed fields"""
-		from ..gameController import gameController
+		from ...game.memory import gameController
 		try:
 			controller = gameController()
-			player = read_entry(controller, Variables.ADDR_PLAYER_PTR)
+			player = read_entry(controller, addresses.ADDR_PLAYER_PTR)
 			data = controller.read_bytes(player, int(count, 16))  # player None or 0 raises
 		except Exception as e:
 			logger.error(f"Cannot read the player object (in a stage?): {e}")
@@ -176,7 +176,7 @@ class DebugCommands(ClientCommandProcessor):
 
 	def _cmd_selftest(self):
 		"""Check th11.exe: its build, and every code site the client patches (original, patched by the client, or changed)"""
-		from ..gameController import gameController
+		from ...game.memory import gameController
 		try:
 			controller = gameController()
 		except Exception as e:

@@ -6,13 +6,13 @@ from BaseClasses import ItemClassification
 from worlds.AutoWorld import World
 from worlds.LauncherComponents import Component, Type, components, launch_subprocess
 
-from .captures import captures_per_stage
+from .client.captures import captures_per_stage
 from .Items import TItem, item_table
 from .Locations import location_table
 from .Options import TH11Options
 from .Regions import create_regions
 from .Rules import goal_endings, plan_gates, set_rules
-from .Variables import *
+from .data import CHARACTERS_LIST, CHARACTER_TO_ITEM, DIFFICULTY_LIST, DISPLAY_NAME, ENDING_EXTRA_ITEM, ENDING_NORMAL_ITEM, SHORT_NAME, SHOT_TO_CHARACTER, SHOT_TYPE_LIST
 
 # Pooled at max_quantity (one fewer Lower Difficulty without Lunatic). Shot types and stages are added separately.
 CORE_ITEMS = ["+1 Life", "+0.50 Power", "Lower Difficulty"]
@@ -29,7 +29,7 @@ TRAP_OPTIONS = {
 
 
 def launch_client(*args: str):
-	from .Client import launch
+	from .client.context import launch
 	launch_subprocess(launch, name="GameClient", args=args)
 
 

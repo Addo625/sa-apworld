@@ -2,9 +2,9 @@ import ast
 import unittest
 from pathlib import Path
 
-from .. import Variables
-from ..probe import resolve, write_int
-from ..state import decode_state, read_state
+from ..game import addresses
+from ..game.probe import resolve, write_int
+from ..game.state import decode_state, read_state
 from .test_client import BASE, FakeMemory
 
 # Ticket 06 /probe captures (state -> {entry: value}); None = <unreadable>.
@@ -61,7 +61,7 @@ FIXTURES = {
 class TestProbeFixtures(unittest.TestCase):
 	def test_fixture_entries_are_in_table(self):
 		for name, (values, _) in FIXTURES.items():
-			self.assertLessEqual(set(values), set(Variables.PROBE_TABLE), name)
+			self.assertLessEqual(set(values), set(addresses.PROBE_TABLE), name)
 
 
 def fixture_test(values, expected):
@@ -76,13 +76,13 @@ for _name, (_values, _expected) in FIXTURES.items():
 
 
 class TestBossPresent(unittest.TestCase):
-	MANAGER = BASE + Variables.ADDR_ENEMY_MANAGER
+	MANAGER = BASE + addresses.ADDR_ENEMY_MANAGER
 
 	def memory(self, manager, boss=None):
 		memory = FakeMemory()
 		memory.set(self.MANAGER, manager.to_bytes(4, "little"))
 		if boss is not None:
-			memory.set(manager + Variables.ADDR_IS_BOSS_PRESENT[1], boss.to_bytes(4, "little"))
+			memory.set(manager + addresses.ADDR_IS_BOSS_PRESENT[1], boss.to_bytes(4, "little"))
 		return memory
 
 	def test_boss_present_stage_loading(self):
@@ -109,7 +109,7 @@ class TestWriteAddresses(unittest.TestCase):
 	def test_every_write_address_in_table(self):
 		"""Client code writes only through write_int (entry checked at run time) or safe_patch on a table entry."""
 		package = Path(__file__).resolve().parents[1]
-		for path in package.glob("*.py"):
+		for path in (path for path in package.rglob("*.py") if "test" not in path.relative_to(package).parts):
 			tree = ast.parse(path.read_text())
 			inside_writers = {
 				id(node) for function in ast.walk(tree)
@@ -123,31 +123,31 @@ class TestWriteAddresses(unittest.TestCase):
 				self.assertNotEqual(call_name(call), "write_bytes", f"{where}: raw write_bytes, use write_int")
 				if call_name(call) in ("safe_patch", "patch_value"):
 					names = {getattr(n, "attr", getattr(n, "id", None)) for n in ast.walk(call.args[1])}
-					self.assertTrue(names & set(Variables.EXPECTED_BYTES), f"{where}: patch site is not a Variables entry")
+					self.assertTrue(names & set(addresses.EXPECTED_BYTES), f"{where}: patch site is not a addresses entry")
 
 	def test_every_write_address_in_table_recorded(self):
 		"""Recording fake: each sourced entry writes at its resolved address; a raw address writes nothing."""
 		memory = FakeMemory()
-		memory.set(BASE + Variables.ADDR_MENU_PTR, (0x3100000).to_bytes(4, "little"))
-		memory.set(BASE + Variables.ADDR_ENEMY_MANAGER, (0x3000000).to_bytes(4, "little"))
-		memory.set(BASE + Variables.ADDR_EXTRA_UNLOCK[0], (0x3300000).to_bytes(4, "little"))
-		memory.set(BASE + Variables.ADDR_SPELL_ID[0], (0x3400000).to_bytes(4, "little"))
-		memory.set(BASE + Variables.ADDR_PLAYER_PTR, (0x3000000).to_bytes(4, "little"))  # the loop writes it back unchanged
-		entries = [entry for entry in Variables.PROBE_TABLE.values() if entry is not None]
+		memory.set(BASE + addresses.ADDR_MENU_PTR, (0x3100000).to_bytes(4, "little"))
+		memory.set(BASE + addresses.ADDR_ENEMY_MANAGER, (0x3000000).to_bytes(4, "little"))
+		memory.set(BASE + addresses.ADDR_EXTRA_UNLOCK[0], (0x3300000).to_bytes(4, "little"))
+		memory.set(BASE + addresses.ADDR_SPELL_ID[0], (0x3400000).to_bytes(4, "little"))
+		memory.set(BASE + addresses.ADDR_PLAYER_PTR, (0x3000000).to_bytes(4, "little"))  # the loop writes it back unchanged
+		entries = [entry for entry in addresses.PROBE_TABLE.values() if entry is not None]
 		expected = [resolve(memory, entry) for entry in entries]
 		for entry in entries:
-			write_int(memory, entry, 0x3100000 if entry == Variables.ADDR_MENU_PTR else 0x3000000)  # keep pointers valid
+			write_int(memory, entry, 0x3100000 if entry == addresses.ADDR_MENU_PTR else 0x3000000)  # keep pointers valid
 		self.assertEqual([address for address, _ in memory.writes], expected)
 		memory.writes.clear()
-		for raw in (BASE + Variables.ADDR_LIVES, None, [Variables.ADDR_ENEMY_MANAGER, 0x20]):
+		for raw in (BASE + addresses.ADDR_LIVES, None, [addresses.ADDR_ENEMY_MANAGER, 0x20]):
 			with self.assertRaises(ValueError):
 				write_int(memory, raw, 1)
 		self.assertEqual(memory.writes, [])
 
 	def test_write_int_writes_signed_little_endian(self):
 		memory = FakeMemory()
-		write_int(memory, Variables.ADDR_LIVES, -1)
-		self.assertEqual(memory.writes, [(BASE + Variables.ADDR_LIVES, b"\xff\xff\xff\xff")])
+		write_int(memory, addresses.ADDR_LIVES, -1)
+		self.assertEqual(memory.writes, [(BASE + addresses.ADDR_LIVES, b"\xff\xff\xff\xff")])
 
 
 class TestDemoFlag(unittest.TestCase):

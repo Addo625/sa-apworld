@@ -7,7 +7,7 @@ import json
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "th11"))  # th11/__init__ needs AP; scoredat doesn't
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "th11" / "game"))  # th11/__init__ needs AP; scoredat doesn't
 import scoredat
 
 PATTERN_SIZE = 16

@@ -1,17 +1,17 @@
 import unittest
 from unittest import mock
 
-from .. import Variables
+from ..game import addresses
 from ..Options import DeathLinkTrigger
-from ..deathlink import LinkState, on_state
-from ..state import GameState
+from ..client.deathlink import LinkState, on_state
+from ..game.state import GameState
 from .test_client import BASE, game_memory, received
 
 GAME_OVER = DeathLinkTrigger.option_game_over
 PLAYER = 0x3200000
-PLAYER_STATE = PLAYER + Variables.ADDR_PLAYER_STATE[1]
-PLAY = (Variables.PLAYER_STATE_PLAY).to_bytes(4, "little")
-HIT = (Variables.PLAYER_STATE_HIT).to_bytes(4, "little")
+PLAYER_STATE = PLAYER + addresses.ADDR_PLAYER_STATE[1]
+PLAY = (addresses.PLAYER_STATE_PLAY).to_bytes(4, "little")
+HIT = (addresses.PLAYER_STATE_HIT).to_bytes(4, "little")
 
 
 def run(lives, in_game=True):
@@ -67,7 +67,7 @@ class TestOnState(unittest.TestCase):
 
 class ClientCase(unittest.IsolatedAsyncioTestCase):
 	def context(self, *items):
-		from ..Client import TouhouContext
+		from ..client.context import TouhouContext
 		ctx = TouhouContext()
 		ctx.patch_practice_lives = lambda controller, lives: None  # tested on its own (49)
 		ctx.patch_practice_power = lambda controller, power: None  # tested on its own (80)
@@ -107,7 +107,7 @@ class TestClientDeathLink(ClientCase):
 		self.assertEqual(ctx.deaths_sent, 0)
 
 	async def test_life_trap_is_not_a_death(self):
-		from .. import traps
+		from ..client import traps
 		ctx = self.context("-1 Life")
 		with mock.patch.object(traps, "ENTER_DELAY", 0):
 			await self.poll(ctx, 2)  # the trap writes 1
@@ -131,7 +131,7 @@ class TestClientDeathLink(ClientCase):
 class TestClientKill(ClientCase):
 	def memory(self, player_state=PLAY):
 		memory = game_memory(lives=2)
-		memory.set(BASE + Variables.ADDR_PLAYER_PTR, PLAYER.to_bytes(4, "little"))
+		memory.set(BASE + addresses.ADDR_PLAYER_PTR, PLAYER.to_bytes(4, "little"))
 		memory.set(PLAYER_STATE, player_state)
 		return memory
 
@@ -146,19 +146,19 @@ class TestClientKill(ClientCase):
 		self.assertFalse(ctx.link.incoming)
 
 	async def test_kill_retried_only_after_a_pause(self):
-		from .. import Client
+		from ..client import context
 		ctx = self.context()
 		self.received_death(ctx)
 		memory = self.memory()
-		with mock.patch.object(Client, "time") as clock:
-			for now in (100.0, 100.5, 100 + Client.KILL_RETRY_SECONDS):  # a deathbomb saved them: lives never drop
+		with mock.patch.object(context, "time") as clock:
+			for now in (100.0, 100.5, 100 + context.KILL_RETRY_SECONDS):  # a deathbomb saved them: lives never drop
 				clock.monotonic.return_value = now
 				memory.set(PLAYER_STATE, PLAY)
 				await self.poll(ctx, 2, memory)
 		self.assertEqual(memory.writes, [(PLAYER_STATE, HIT)] * 2)  # at 100 and at the retry, not at 100.5
 
 	async def test_receivedeath_command_kills(self):
-		from ..Client import TouhouClientProcessor
+		from ..client.context import TouhouClientProcessor
 		ctx = self.context()
 		memory = self.memory()
 		self.assertTrue(TouhouClientProcessor(ctx)._cmd_receivedeath())
@@ -166,7 +166,7 @@ class TestClientKill(ClientCase):
 		self.assertEqual(memory.writes, [(PLAYER_STATE, HIT)])
 
 	async def test_receivedeath_needs_deathlink_on(self):
-		from ..Client import TouhouClientProcessor
+		from ..client.context import TouhouClientProcessor
 		ctx = self.context()
 		ctx.tags.discard("DeathLink")
 		self.assertFalse(TouhouClientProcessor(ctx)._cmd_receivedeath())
@@ -181,7 +181,7 @@ class TestClientKill(ClientCase):
 		self.assertTrue(ctx.link.incoming)  # retried, e.g. once respawned
 
 	async def test_deathlink_off_drops_waiting_death(self):
-		from ..Client import TouhouClientProcessor
+		from ..client.context import TouhouClientProcessor
 		ctx = self.context()
 		self.received_death(ctx)
 		TouhouClientProcessor(ctx)._cmd_deathlink("off")
@@ -191,7 +191,7 @@ class TestClientKill(ClientCase):
 		ctx = self.context()
 		self.received_death(ctx)
 		menu = self.memory()
-		menu.set(BASE + Variables.ADDR_ENEMY_MANAGER, bytes(4))
+		menu.set(BASE + addresses.ADDR_ENEMY_MANAGER, bytes(4))
 		await ctx.poll(menu, None, 0)
 		self.assertEqual(menu.writes, [])
 		self.assertTrue(ctx.link.incoming)
@@ -207,7 +207,7 @@ class TestClientKill(ClientCase):
 
 class TestCommands(unittest.IsolatedAsyncioTestCase):
 	def processor(self):
-		from ..Client import TouhouClientProcessor, TouhouContext
+		from ..client.context import TouhouClientProcessor, TouhouContext
 		return TouhouClientProcessor(TouhouContext())
 
 	async def test_trigger_and_amnesty(self):
