@@ -1,6 +1,6 @@
 # 90: [human] Probe batch 10: Yuugi's midboss, again
 
-Status: ready-for-human
+Status: done
 Blocked by: None
 
 ## Problem
@@ -16,3 +16,4 @@ Setup: the client with 89 installed; a Practice seed with Stage 3 open (`/send <
 4. If you can, once more letting the midboss time out: the midboss check should still arrive when it ends.
 
 ## Comments
+- 2026-12-12, human: R1 passes, tested from main: no issues with Yuugi's midboss check.

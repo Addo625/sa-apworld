@@ -4,7 +4,7 @@ Debug and diagnosis commands: memory probes for the probe batches, write logging
 from MultiServer import mark_raw
 from CommonClient import ClientCommandProcessor, logger
 
-from .. import Variables, probe
+from .. import Variables, perf, probe
 from ..Variables import GAME_NAME, PROBE_TABLE
 from ..patching import build_name, selftest
 from ..probe import float_candidates, format_probe, memsearch, parse_address, parse_pattern, ptrscan, read_entry
@@ -159,6 +159,19 @@ class DebugCommands(ClientCommandProcessor):
 			return False
 		probe.write_log = state == "on"
 		logger.info(f"Write log {state}")
+		return True
+
+	def _cmd_perf(self, state: str = ""):
+		"""Trace the client's work (polls, writes, game freezes) to a CSV for tools/frametimes.py, on/off"""
+		from Utils import user_path
+		if state not in ("on", "off"):
+			logger.info(f"Perf trace is {'on' if perf.trace is not None else 'off'}. Usage: /perf on|off")
+			return False
+		if state == "on":
+			perf.start()
+			logger.info("Perf trace on: /perf off writes it")
+		elif perf.trace is not None:
+			logger.info(f"Perf trace written to {perf.stop(user_path('logs'))}")
 		return True
 
 	def _cmd_selftest(self):
