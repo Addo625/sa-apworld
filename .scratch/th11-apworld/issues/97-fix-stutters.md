@@ -1,6 +1,6 @@
 # 97: remove the stutters batch 96 blames on the client
 
-Status: ready-for-agent
+Status: done
 Blocked by: 96
 
 ## Problem
@@ -31,3 +31,6 @@ As listed under the chosen branch.
 
 ## Deferred
 - None.
+
+## Comments
+- 2026-12-13: batch 96 points to branch (c). The game alone (A) had 1.8 stutters/min; connected with items (C), 2.6/min; no stutter overlapped a client write or freeze; freezes last at most 0.24 ms. The README's "Stutters" section gives the numbers, the usual game-side fixes (vpatch, fullscreen optimisations) and how to measure. thcrap settings were left out: nothing in its config is known to touch frame pacing. No code changed, so no confirm batch.
