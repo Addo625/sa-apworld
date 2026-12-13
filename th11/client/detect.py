@@ -14,14 +14,14 @@ def run_checks(stage, cards=0):
 	cards: distinct spell cards seen during the run (Stage 3 only)."""
 	checks = STAGES_LIST[stage - 1]
 	if stage == 3:
-		# Yuugi sometimes stays from midboss into boss (22), sometimes leaves between them (73), so any run may be
+		# Yuugi sometimes stays from midboss into boss, sometimes leaves between them, so any run may be
 		# the last. The midboss declares one card, Yuugi three before she falls: 2+ cards seen means she fell.
 		return [checks + ["Stage 3 Clear"]] if cards >= 2 else [checks[:1]]
-	if stage == 4:  # Two cat-Orin runs (ticket 25), then Satori.
+	if stage == 4:  # Two cat-Orin runs, then Satori.
 		runs = [[check] for check in STAGE4_APPEARANCES] + [checks]
 	else:
 		runs = [[check] for check in checks]
-	# No tally signal: the field drops 1.7 s before the clear bonus (06 bossrec), so the last run's end is the clear.
+	# No tally signal: the field drops 1.7 s before the clear bonus, so the last run's end is the clear.
 	runs[-1] = runs[-1] + [f"Stage {'Extra' if stage == 7 else stage} Clear"]
 	return runs
 
@@ -46,7 +46,7 @@ def location_names(state, names, slot_data, lower):
 
 def locked(state, shots, lower, slot_data, received=None):
 	"""-> the shot type, difficulty or stage the run plays that the received items don't unlock, or None.
-	received: the item names; None skips the stage check (52/45)."""
+	received: the item names; None skips the stage check."""
 	if state.shot not in shots:
 		return state.shot or "this shot type"
 	if state.difficulty in range(4) and state.difficulty not in unlocked_difficulties(lower, slot_data):
@@ -57,16 +57,16 @@ def locked(state, shots, lower, slot_data, received=None):
 
 
 def voided(state, stage_continues, slot_data):
-	"""A continue used in this stage of a Practice seed's Start run (87): the stage's checks wait for a clear without
+	"""A continue used in this stage of a Practice seed's Start run: the stage's checks wait for a clear without
 	one, as a Practice retry restarts the stage. stage_continues: the continues count when the stage began; None (or
-	an unreadable count) voids nothing. Normal-mode seeds keep unlimited continues (18-20 deferred)."""
+	an unreadable count) voids nothing. Normal-mode seeds keep unlimited continues for now."""
 	return (slot_data.get("mode", Mode.option_practice) == Mode.option_practice and state.stage in range(1, 7)
 		and state.flags is not None and not state.flags & PRACTICE_FLAG
 		and None not in (state.continues, stage_continues) and state.continues > stage_continues)
 
 
 def restarted(prev, state):
-	"""A Practice run restarted without leaving play (batch 61): Retry at a game over (lives come back from -1) or
+	"""A Practice run restarted without leaving play: Retry at a game over (lives come back from -1) or
 	Give up and Retry (the score drops). Practice only: a normal-mode continue also restores lives, but play goes on."""
 	if not (prev.in_game and state.in_game and state.flags is not None and state.flags & PRACTICE_FLAG):
 		return False
@@ -85,10 +85,10 @@ def step(prev, state, runs=0, slot_data=None, lower=0, shots=None, received=None
 	if not prev.in_game or prev.stage != state.stage or restart:
 		runs = 0
 	ended = prev.boss_present and not state.boss_present
-	# Yuugi stays on the field from midboss into boss (batch 74 R1): her midboss ends with the run's first card, killed
+	# Yuugi stays on the field from midboss into boss: her midboss ends with the run's first card, killed
 	# or timed out alike. Only its own check goes out; the field drop sends the rest.
 	midboss = state.stage == 3 and prev.boss_present and state.boss_present and card_ended and cards == 1
-	# A drop with a menu exit (S9), at or right after a game over (61 R4: lives -1 with the boss still up), or on a
+	# A drop with a menu exit, at or right after a game over (lives -1 with the boss still up), or on a
 	# retry is a quit, not a kill.
 	if not (ended or midboss) or not state.in_game or state.menu is not None or -1 in (state.lives, prev.lives) or restart:
 		return [], runs
@@ -99,7 +99,7 @@ def step(prev, state, runs=0, slot_data=None, lower=0, shots=None, received=None
 		return [], counted
 	if voided(state, stage_continues, slot_data or {}):
 		return [], counted
-	# ponytail: a midboss that leaves on its timer counts as beaten (74 R1: a timed-out Yuugi midboss looks like a kill);
+	# ponytail: a midboss that leaves on its timer counts as beaten (a timed-out Yuugi midboss looks like a kill);
 	# add a defeat signal (HP, spell bonus) if that matters.
 	return run_locations(state, runs, slot_data or {}, lower, cards), counted
 

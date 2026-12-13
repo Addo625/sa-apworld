@@ -36,7 +36,7 @@ for prefix in [f"[{character}] " for character in ALL_CHARACTERS_LIST] + [""]:
 			location_table[f"{prefix}Stage {level_name} - Capture {k}"] = STARTING_ID + location_id_offset
 			location_id_offset += 1
 
-# Stage 4 cat-Orin appearances (ticket 25), appended after the captures.
+# Stage 4 cat-Orin appearances, appended after the captures.
 for prefix in [f"[{character}] " for character in ALL_CHARACTERS_LIST] + [
 	f"[{difficulty}][{character}] " for difficulty in DIFFICULTY_LIST for character in ALL_CHARACTERS_LIST
 ]:

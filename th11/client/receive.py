@@ -11,8 +11,8 @@ from ..Items import item_table
 from ..Options import ExtraStage, Mode, ProgressiveStage, StageUnlock
 from ..Rules import goal_key_lock, goal_met, key_locks, stage_unlocked
 
-MAX_LIVES = 9  # probe 06 S3: Practice starts at 9
-MAX_POWER = 80  # 4.00 in units of 0.05 (probe 06)
+MAX_LIVES = 9  # Practice starts at 9
+MAX_POWER = 80  # 4.00 in units of 0.05
 POWER = {"+0.50 Power": 10, "+0.05 Power": 1}
 UNLOCK_ITEMS = {"Lower Difficulty"} | {
 	name for name, data in item_table.items() if data.category == "Characters" or "Stage" in data.category
@@ -43,7 +43,7 @@ class Received:
 def extra_shots(item_names, slot_data, cleared=()):
 	"""-> indexes (SHOT_TYPE_LIST order, the game's char * 3 + shot) of received shots whose Extra the items open.
 	A normal-mode linear Extra opens for the received shots of each owner (character, or shot with shot_type) whose
-	Stage 6 Clear is checked: logic expects Extra once Stage 6 is beaten, the game only after a no-continue clear (Q3)."""
+	Stage 6 Clear is checked: logic expects Extra once Stage 6 is beaten, the game only after a no-continue clear."""
 	extra = slot_data.get("extra_stage", ExtraStage.default)
 	apart = extra == ExtraStage.option_apart
 	normal = slot_data.get("mode", Mode.option_practice) != Mode.option_practice
@@ -60,7 +60,7 @@ def extra_shots(item_names, slot_data, cleared=()):
 
 def stage_open(item_names, slot_data, shot, level):
 	"""Whether the received items open `level` (1-6, Extra 7) for `shot`, as logic and Practice see it. A run on a
-	stage they don't open sends no checks, so playing ahead (or a natural unlock in the save) can't skip a gate (52, 45)."""
+	stage they don't open sends no checks, so playing ahead (or a natural unlock in the save) can't skip a gate."""
 	group = SHOT_GROUP[slot_data.get("stage_unlock", StageUnlock.default)](shot)
 	progressive = slot_data.get("progressive_stage", ProgressiveStage.default)
 	apart = slot_data.get("extra_stage", ExtraStage.default) == ExtraStage.option_apart
@@ -81,7 +81,7 @@ def practice_open(item_names, slot_data):
 	progressive = slot_data.get("progressive_stage", ProgressiveStage.default)
 	normal = slot_data.get("mode", Mode.option_practice) != Mode.option_practice
 	difficulties = unlocked_difficulties(item_names.count("Lower Difficulty"), slot_data)
-	keys = key_locks(slot_data)  # the game's lock: no slack, that's only logic's margin (75)
+	keys = key_locks(slot_data)  # the game's lock: no slack, that's only logic's margin
 	return {(i, level, stage) for i, shot in enumerate(data.SHOT_TYPE_LIST) if state.has(data.CHARACTER_TO_ITEM[shot][0], None)
 		for stage in range(1, 7) if stage_unlocked(state, None, group(shot), stage, progressive, normal=normal, keys=keys[stage])
 		for level in difficulties}
@@ -90,8 +90,8 @@ def practice_open(item_names, slot_data):
 def practice_unlock(current: bytes, shot, rows, ours=frozenset()):
 	"""-> (table, ours): one shot's practice table with `rows` (practice_open) unlocked; scores and cleared kept.
 	`ours`: entries this client unlocked in this game process, the only ones it may lock again. A save's own unlocks
-	stay (locking them froze every boss dialog, 47), so a save that was fully unlocked keeps Practice open and only
-	the check filter (16) keeps checks honest. Cleared implies unlocked, as in every save the game writes."""
+	stay (locking them froze every boss dialog), so a save that was fully unlocked keeps Practice open and only
+	the check filter keeps checks honest. Cleared implies unlocked, as in every save the game writes."""
 	table, ours = bytearray(current), set(ours)
 	for level in range(len(scoredat.LEVELS)):
 		for stage in scoredat.STAGES:
@@ -102,7 +102,7 @@ def practice_unlock(current: bytes, shot, rows, ours=frozenset()):
 					table[unlocked] = 1
 					ours.add(key)
 			elif table[cleared]:
-				table[unlocked] = 1  # also repairs an entry 39 locked
+				table[unlocked] = 1  # also repairs an entry an older client locked
 				ours.discard(key)
 			elif key in ours:
 				table[unlocked] = 0
@@ -133,17 +133,17 @@ def with_writes(state, writes):
 
 def practice_power(item_names):
 	"""Power (units of 0.05) every Practice run, retry and Extra starts with: 0.50 per +0.50 Power pack received, at
-	most 4.00. Patched into the game's run init (80), replacing the game's own 4.00 from Stage 2 on, which made the
-	power gates meaningless (batch 58 R5)."""
+	most 4.00. Patched into the game's run init, replacing the game's own 4.00 from Stage 2 on, which made the
+	power gates meaningless."""
 	return min(list(item_names).count("+0.50 Power") * POWER["+0.50 Power"], MAX_POWER)
 
 
 def apply_new(item_names, applied, state, limit_lives=MAX_LIVES, started=False):
 	"""-> (writes, items applied). Only items after `applied` take effect, so a reconnect's full replay writes nothing.
 	Outside a run nothing is applied: items wait for the next run.
-	started: a Practice run just began from a menu. The game's run init already gave it every +1 Life (49) and
-	+0.50 Power (80) received, so the ones waiting from the menu aren't added again (batch 50 R4: 2 lives became 4)."""
-	# The client keeps `applied` in server data storage, so a restarted client doesn't replay them (91).
+	started: a Practice run just began from a menu. The game's run init already gave it every +1 Life and
+	+0.50 Power received, so the ones waiting from the menu aren't added again (they would double the lives)."""
+	# The client keeps `applied` in server data storage, so a restarted client doesn't replay them.
 	if not in_run(state):
 		return [], applied
 	writes = []

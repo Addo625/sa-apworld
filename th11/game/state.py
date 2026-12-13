@@ -14,10 +14,10 @@ STATE_ENTRIES = [
 ]
 
 
-# ADDR_GAME_FLAGS bit set while a replay plays (batch 32 R8: in both title demos, never in normal or Practice play).
-# Saved replays (R8-D3) weren't probed; assumed to set it too.
+# ADDR_GAME_FLAGS bit set while a replay plays (seen in both title demos, never in normal or Practice play).
+# Saved replays weren't probed; assumed to set it too.
 DEMO_FLAG = 0x20
-# ADDR_GAME_FLAGS bit set in Practice play (probe 06: 16 in Practice, 0 in normal play and Extra; 32 R8: 0x14 at a
+# ADDR_GAME_FLAGS bit set in Practice play (16 in Practice, 0 in normal play and Extra; 0x14 at a
 # Practice game over).
 PRACTICE_FLAG = 0x10
 
@@ -36,12 +36,12 @@ class GameState(NamedTuple):
 	power: Optional[int]  # units of 0.05, max 80
 	flags: Optional[int] = None  # ADDR_GAME_FLAGS
 	score: Optional[int] = None  # never drops within a run, so a drop in Practice play is a retry
-	continues: Optional[int] = None  # continues used (thprac Globals.continues; batch 74 R3 verifies it)
+	continues: Optional[int] = None  # continues used (thprac Globals.continues; not yet verified in game)
 
 
 def decode_state(values) -> GameState:
 	"""values: {entry name: int, or None when unreadable}; missing entries count as unreadable."""
-	# A replay (title Demo Play) isn't play: no checks, deaths, rings, traps or items in it (ticket 30).
+	# A replay (title Demo Play) isn't play: no checks, deaths, rings, traps or items in it.
 	in_demo = bool((values.get("ADDR_GAME_FLAGS") or 0) & DEMO_FLAG)
 	in_game = bool(values.get("ADDR_ENEMY_MANAGER")) and not in_demo
 	character, shot = values.get("ADDR_CHARACTER"), values.get("ADDR_SHOT_TYPE")

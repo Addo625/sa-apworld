@@ -51,28 +51,28 @@ class TouhouContext(CommonContext):
 
 	def __init__(self, server_address=None, password=None):
 		super().__init__(server_address, password)
-		self.items_applied = 0  # kept across server reconnects, which replay the list from index 0, and on the server (91)
+		self.items_applied = 0  # kept across server reconnects, which replay the list from index 0, and on the server
 		self.applied_for = None  # (seed, slot) items_applied counts for
 		self.locations_found = set()
 		self.spell_running = None  # detect_captures: (controller, card, its capture count at the start, run state)
 		self.captures_seen = set()  # captured_cards entries found this session, before the server stores them
 		self.captures_sent = set()  # capture location names sent this session, before the server echoes them
 		self.runs_found = []  # (state, run index, cards) of runs ended before the first connect, mapped once slot_data is in
-		self.run_cards = set()  # spell card IDs declared during the current boss-field run (73)
-		self.active_card = None  # the card running at the last poll, to see it end (89)
-		self.stage_continues = None  # continues used when the current stage began (87); None outside play
+		self.run_cards = set()  # spell card IDs declared during the current boss-field run
+		self.active_card = None  # the card running at the last poll, to see it end
+		self.stage_continues = None  # continues used when the current stage began; None outside play
 		self.void_logged = None  # the stage whose voided checks were last logged
 		self.slot_data = {}  # options detect needs (shot_type, difficulty_check, ...); empty until connected
 		self.continue_lives = None  # (controller, lives) last patched; a restarted game needs it again
-		self.practice_lives = None  # the same for Practice's starting lives (49)
-		self.practice_power = None  # and its starting power (80)
+		self.practice_lives = None  # the same for Practice's starting lives
+		self.practice_power = None  # and its starting power
 		self.item_sound = True  # /itemsound off: no cave or hook is written
 		self.all_messages = False  # /messages all: also other players' item finds (the server sends the whole team's)
 		self.sound_cave = None  # controller the sound cave is installed in
 		self.practice_ours = (None, set())  # (controller, practice entries this client unlocked in that game process)
 		self.traps = traps.TrapState()
 		self.traps_seen = 0  # received items scanned for traps, kept across reconnects like items_applied
-		self.start_pending = False  # a Practice run started while the server's counts were on their way (93)
+		self.start_pending = False  # a Practice run started while the server's counts were on their way
 		self.link = deathlink.LinkState()
 		self.link_prev = None  # last poll's state after the client's writes, for deathlink.on_state
 		self.killed_at = -KILL_RETRY_SECONDS  # time.monotonic() of the last kill attempt
@@ -244,11 +244,11 @@ class TouhouContext(CommonContext):
 		if state.in_game and self.void_logged != state.stage and detect.voided(state, tick.stage_continues, self.slot_data):
 			self.void_logged = state.stage
 			logger.info(f"A continue in Stage {state.stage}: its checks wait for a clear without one")
-		# A run start, or a Start run moving on to its next stage by itself (88).
+		# A run start, or a Start run moving on to its next stage by itself.
 		entered = prev and state.in_game and (not prev.in_game or prev.stage != state.stage)
 		if tick.shots is not None and entered and state.character is not None:
 			locked = detect.locked(state, tick.shots, tick.lower, self.slot_data, tick.received)
-			if locked:  # the game itself doesn't say so (probe 32 R6 M3): the buzzer does (86)
+			if locked:  # the game itself doesn't say so: the buzzer does
 				logger.info(f"{locked} isn't unlocked: this {'run' if not prev.in_game else 'stage'} sends no checks")
 				self.play_sound(tick.controller, "trap")
 
@@ -272,7 +272,7 @@ class TouhouContext(CommonContext):
 
 	def server_counts(self):
 		"""-> the server's [items applied, traps queued], or None until they arrive. The server keeps them, so a
-		restarted client doesn't apply them again (91); until they arrive, items and traps wait, as outside a run."""
+		restarted client doesn't apply them again; until they arrive, items and traps wait, as outside a run."""
 		if not all(key in self.stored_data for key in self.count_keys()):
 			return None
 		counts = [self.stored_data[key] for key in self.count_keys()]
@@ -283,9 +283,9 @@ class TouhouContext(CommonContext):
 	def apply_items(self, tick, names, counts):
 		"""Write the lives, power and difficulty the new items give, and play their sound. -> the item writes."""
 		state, applied = tick.state, self.items_applied
-		# In a Practice seed the game's run init gives every run (Practice or Extra) the item lives and power (49, 80), so
+		# In a Practice seed the game's run init gives every run (Practice or Extra) the item lives and power, so
 		# the items waiting since the menu are already in. A retry needs nothing: items received in play apply at once.
-		# A run that starts before the counts arrive keeps its start until they do, or its init's items land twice (93).
+		# A run that starts before the counts arrive keeps its start until they do, or its init's items land twice.
 		started = bool(tick.prev and not tick.prev.in_game and state.in_game and self.practice_seed()) or (self.start_pending and state.in_game)
 		self.start_pending = started and counts is None
 		writes, self.items_applied = receive.apply_new(names, applied, state, self.limit_lives, started) if counts is not None else ([], applied)
@@ -361,7 +361,7 @@ class TouhouContext(CommonContext):
 			lives = receive.practice_lives(names, self.slot_data, self.limit_lives)
 			self.patch_practice_lives(controller, lives)
 			if self.practice_seed():
-				# Extra and Start runs take the init's non-Practice lives branch: they get the same lives (80, 88).
+				# Extra and Start runs take the init's non-Practice lives branch: they get the same lives.
 				self.patch_continue_lives(controller, lives)
 				self.patch_practice_power(controller, receive.practice_power(names))
 
@@ -370,20 +370,20 @@ class TouhouContext(CommonContext):
 
 	def captured_cards(self):
 		"""{"<owner>:<spell slot>"} captured in this seed, kept in server data storage: the save forgets a capture when the
-		game crashes before writing it, and the server must not get a second check for that spell (batch 58)."""
+		game crashes before writing it, and the server must not get a second check for that spell."""
 		return set(self.stored_data.get(self.capture_key()) or {}) | self.captures_seen
 
 	def capture_key(self):
-		return f"th11_spells_{self.team}_{self.slot}"  # spell slots (63); th11_captures_ held card IDs
+		return f"th11_spells_{self.team}_{self.slot}"  # spell slots; th11_captures_ held card IDs
 
 	def count_keys(self):
-		"""Data storage keys of items_applied and traps_seen (91)."""
+		"""Data storage keys of items_applied and traps_seen."""
 		return f"th11_applied_{self.team}_{self.slot}", f"th11_traps_{self.team}_{self.slot}"
 
 	async def detect_captures(self, controller, state, lower, shots, received):
-		"""Capture checks the moment a card ends captured (66): the game keeps the running card's ID in its spell-card
+		"""Capture checks the moment a card ends captured: the game keeps the running card's ID in its spell-card
 		object and adds 1 to that card's capture count in the live save when it ends captured. So the client reads
-		that one count when the card starts and when it ends: a few dwords, not the 25 KB that crashed dialogs (58)."""
+		that one count when the card starts and when it ends: a few dwords, not the 25 KB that crashed dialogs."""
 		if not self.slot_data.get("spell_card_keys"):
 			return
 		card = None
@@ -409,7 +409,7 @@ class TouhouContext(CommonContext):
 
 	async def card_ended(self, controller, card, before, run, lower, shots, received):
 		"""A card ended: captured if its count rose. Only a spell the owner hasn't captured in this seed (server data
-		storage) sends its stage's next capture check; the save's older captures don't count (68)."""
+		storage) sends its stage's next capture check; the save's older captures don't count."""
 		now = self.card_count(controller, run.shot, card)
 		if now is None or now <= before or detect.locked(run, shots, lower, self.slot_data, received):
 			return
@@ -481,7 +481,7 @@ class TouhouContext(CommonContext):
 				if controller.read_bytes(base + addresses.ADDR_SOUND_HACK_2, len(addresses.SOUND_CAVE)) != addresses.SOUND_CAVE:
 					safe_patch(controller, base + addresses.ADDR_SOUND_HACK_2, addresses.EXPECTED_BYTES["ADDR_SOUND_HACK_2"], addresses.SOUND_CAVE)
 				if controller.read_bytes(base + addresses.ADDR_SOUND_HACK_1, len(addresses.SOUND_HOOK)) != addresses.SOUND_HOOK:
-					# The game runs this call every frame: safe_patch freezes it for the write (batch 44 #12).
+					# The game runs this call every frame: safe_patch freezes it for the write (a torn hook write crashed the game).
 					safe_patch(controller, base + addresses.ADDR_SOUND_HACK_1, addresses.EXPECTED_BYTES["ADDR_SOUND_HACK_1"], addresses.SOUND_HOOK)
 			except PatchMismatch as e:
 				logger.error(f"Item sound ({kind}) not played, unexpected game code: {e}")
@@ -505,7 +505,7 @@ class TouhouContext(CommonContext):
 
 
 	def patch_practice_lives(self, controller, lives):
-		"""Practice runs start with the lives from items, not the game's 9 (49, as EoSD). Once per value and game process."""
+		"""Practice runs start with the lives from items, not the game's 9 (as EoSD). Once per value and game process."""
 		if self.practice_lives == (controller, lives):
 			return
 		self.practice_lives = (controller, lives)
@@ -515,7 +515,7 @@ class TouhouContext(CommonContext):
 			logger.error(f"Practice lives not patched, unexpected game code: {e}")
 
 	def patch_practice_power(self, controller, power):
-		"""Every Practice run, retry and Extra starts with the packs' power, set in the game's run init (80) so the shot
+		"""Every Practice run, retry and Extra starts with the packs' power, set in the game's run init so the shot
 		level matches from the first frame. Once per value and game process."""
 		if self.practice_power == (controller, power):
 			return

@@ -19,10 +19,10 @@ class LinkState:
 def on_state(prev, state, link):
 	"""prev: last poll's state after the client's own writes (items, traps), so only the game lowers lives here.
 	-> True when this poll's death should be sent."""
-	# A game over counts even if the stage is already torn down by the poll that reads -1 (probe 32 R5 K5).
+	# A game over counts even if the stage is already torn down by the poll that reads -1.
 	if not (prev and prev.in_game and (state.in_game or state.lives == -1)) or None in (prev.lives, state.lives):
 		return False  # a menu exit or a new run: lives are leftovers, not deaths
-	# A pause-menu Restart that resets lives lower isn't a death: probe 32 R5 K4b saw none sent (Practice and full run).
+	# A pause-menu Restart that resets lives lower isn't a death (in Practice or a full run).
 	if prev.lives < 0 or state.lives >= prev.lives:
 		return False
 	if link.incoming:

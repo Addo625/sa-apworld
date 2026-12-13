@@ -10,7 +10,7 @@ from ...game.patching import build_name, selftest
 from ...game.probe import float_candidates, format_probe, memsearch, parse_address, parse_pattern, ptrscan, read_entry
 
 MEMSEARCH_CAP = 50
-DATA_SECTION = (0xA2000, 0xCAE40)  # th11.exe .data, base-relative (0x4A2000-0x4CAE40, ticket 28)
+DATA_SECTION = (0xA2000, 0xCAE40)  # th11.exe .data, base-relative (0x4A2000-0x4CAE40)
 
 
 def named_patterns() -> dict:
