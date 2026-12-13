@@ -4,6 +4,7 @@ tools/frametimes.py can line game stutters up with client work (95). Off by defa
 """
 import csv
 import ctypes
+import functools
 import os
 import time
 from contextlib import contextmanager
@@ -39,6 +40,15 @@ def span(name):
 		yield
 	finally:
 		trace.append((start, qpc(), name))
+
+
+def traced(function):
+	"""Decorator: a span named after the function around each call."""
+	@functools.wraps(function)
+	def wrapper(*args, **kwargs):
+		with span(function.__name__):
+			return function(*args, **kwargs)
+	return wrapper
 
 
 def mark(name):

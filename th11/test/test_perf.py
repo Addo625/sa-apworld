@@ -48,6 +48,16 @@ class TestTrace(unittest.TestCase):
 		start, end, _ = perf.trace[1]
 		self.assertLessEqual(start, end)
 
+	def test_traced_names_the_step(self):
+		@perf.traced
+		def apply_items(value):
+			return value + 1
+
+		self.assertEqual(apply_items(1), 2)  # off: just the call
+		perf.start()
+		self.assertEqual(apply_items(1), 2)
+		self.assertEqual([name for _, _, name in perf.trace], ["apply_items"])
+
 	def test_stop_writes_a_csv_tools_frametimes_reads(self):
 		perf.start()
 		perf.mark("write")
