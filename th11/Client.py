@@ -11,7 +11,7 @@ from CommonClient import (
 )
 from NetUtils import ClientStatus
 
-from . import Variables, captures, deathlink, detect, guard, probe, receive, ringlink, scoredat, tracker, traps
+from . import Variables, captures, deathlink, detect, guard, perf, probe, receive, ringlink, scoredat, tracker, traps
 from .commands import TouhouClientProcessor, log_build
 from .Items import item_table
 from .Locations import location_table
@@ -84,7 +84,8 @@ class TouhouContext(CommonContext):
 		if not self.slot_data:
 			return ["Connect to see the tracker."]
 		missing = [LOCATION_NAMES.get(location) for location in self.missing_locations - self.locations_found]
-		return tracker.report(self.received_names(), filter(None, missing), self.slot_data, self.captured_cards())
+		with perf.span("tracker"):
+			return tracker.report(self.received_names(), filter(None, missing), self.slot_data, self.captured_cards())
 
 	def make_gui(self):
 		manager, ctx = super().make_gui(), self
@@ -158,7 +159,8 @@ class TouhouContext(CommonContext):
 
 	async def poll(self, controller, prev, runs):
 		"""One loop tick: send checks for prev -> now, write new items. -> (state, runs)."""
-		state = read_state(controller)
+		with perf.span("read_state"):
+			state = read_state(controller)
 		lower = self.received_names().count("Lower Difficulty")
 		# Every seed starts with a shot type, so no items yet means ReceivedItems hasn't come: don't filter.
 		shots = guard.unlocked_shots(self.received_names()) if self.slot is not None and self.items_received else None
@@ -464,7 +466,8 @@ async def game_loop(ctx: TouhouContext):
 			controller, prev, runs = None, None, 0
 			continue
 		try:
-			prev, runs = await ctx.poll(controller, prev, runs)
+			with perf.span("poll"):  # includes the awaits on the server
+				prev, runs = await ctx.poll(controller, prev, runs)
 		except Exception:
 			logger.exception("Game loop tick failed")  # keep prev and runs: the stage's run count must survive
 
