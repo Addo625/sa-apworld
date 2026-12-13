@@ -18,11 +18,10 @@ Where things live in `th11/`, and what each module owns. Three layers: the **wor
 |---|---|
 | `addresses.py` | The memory map: every `ADDR_*` with its source, code patch sites and bytes, sound IDs, known builds. |
 | `memory.py` | `gameController`: attaches to th11.exe, raw reads/writes, freezing the game for code patches. The only module touching pymem. |
-| `probe.py` | Reading and writing table entries (pointer chains), and the `/probe` `/memsearch` `/ptrscan` helpers. |
+| `entries.py` | Reading and writing table entries (static offsets and pointer chains); a write must target an `ADDRESS_TABLE` entry. |
 | `state.py` | `GameState`: one snapshot of the game (in a run, stage, lives, power, boss up, …) decoded from the table. |
 | `patching.py` | Guarded code patches (check the original bytes, write frozen) and `/selftest`. |
-| `scoredat.py` | The save file's format (practice tables, spell card records); stdlib only, so `tools/scoredat.py` can use it. |
-| `perf.py` | The `/perf` trace on the QueryPerformanceCounter clock, for `tools/frametimes.py`. |
+| `scoredat.py` | The save file's format (practice tables, spell card records); stdlib only, so the dev branch's `tools/scoredat.py` can use it. |
 
 ## Client: playing a seed (`client/`)
 | Module | Owns |
@@ -35,9 +34,19 @@ Where things live in `th11/`, and what each module owns. Three layers: the **wor
 | `traps.py` | Trap items over time (speed traps, power drain, -1 Life). |
 | `deathlink.py`, `ringlink.py` | DeathLink and RingLink. |
 | `tracker.py` | The client's Tracker tab text. |
-| `commands/` | Client slash commands: `play.py` (launching the game), `links.py` (link settings), `debug.py` (probes, `/perf`, `/selftest`). |
+| `commands/` | Client slash commands: `play.py` (tracker, messages, launching the game), `links.py` (link settings), `selftest.py` (the build line and `/selftest`). |
+
+## Dev branch only (`dev/`)
+| Module | Owns |
+|---|---|
+| `commands.py` | `DevCommands`: `/probe`, `/memsearch`, `/peek`, `/poke`, `/ptrscan`, `/playerfloats`, `/writelog`, `/perf`, `/receivedeath`. |
+| `probe.py` | The probe helpers: format the table, search memory, scan for pointers, parse addresses; the write log. |
+| `perf.py` | The `/perf` trace on the QueryPerformanceCounter clock, for `tools/frametimes.py`. |
+| `hooks.py` | Wraps the client and `gameController` from outside when `/perf` or `/writelog` turns on, so `main` carries no instrumentation. |
+
+`dev`'s commit also adds `th11/test/test_dev.py`, `tools/frametimes.py`, `tools/scoredat.py`, and the two lines in `client/commands/__init__.py` that register `DevCommands`.
 
 ## Elsewhere
 - `th11/test/`: the tests, one file per module or feature.
-- `tools/`: build/install scripts, `scoredat.py` (save decoder), `frametimes.py` (stutter analysis).
+- `tools/`: build/install scripts (on `dev`, also `scoredat.py`, the save decoder, and `frametimes.py`, stutter analysis).
 - `.scratch/th11-apworld/`: the tickets; `AGENTS.md`: how work is done here.

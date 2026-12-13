@@ -157,21 +157,6 @@ class TestClientKill(ClientCase):
 				await self.poll(ctx, 2, memory)
 		self.assertEqual(memory.writes, [(PLAYER_STATE, HIT)] * 2)  # at 100 and at the retry, not at 100.5
 
-	async def test_receivedeath_command_kills(self):
-		from ..client.context import TouhouClientProcessor
-		ctx = self.context()
-		memory = self.memory()
-		self.assertTrue(TouhouClientProcessor(ctx)._cmd_receivedeath())
-		await self.poll(ctx, 2, memory)
-		self.assertEqual(memory.writes, [(PLAYER_STATE, HIT)])
-
-	async def test_receivedeath_needs_deathlink_on(self):
-		from ..client.context import TouhouClientProcessor
-		ctx = self.context()
-		ctx.tags.discard("DeathLink")
-		self.assertFalse(TouhouClientProcessor(ctx)._cmd_receivedeath())
-		self.assertFalse(ctx.link.incoming)
-
 	async def test_kill_skips_a_player_not_in_play(self):
 		ctx = self.context()
 		memory = self.memory(player_state=(2).to_bytes(4, "little"))  # dying: hitting again would take a second life

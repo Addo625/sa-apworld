@@ -21,15 +21,6 @@ class LinkCommands(ClientCommandProcessor):
 		logger.info(f"DeathLink: {active or ('on' if 'DeathLink' in self.ctx.tags else 'off')}")
 		return True
 
-	def _cmd_receivedeath(self):
-		"""Kill the player as a received DeathLink would, without another player's death"""
-		if "DeathLink" not in self.ctx.tags:
-			logger.error("DeathLink is off: /deathlink on first")
-			return False
-		self.ctx.link.incoming = True
-		logger.info("DeathLink: test death received")
-		return True
-
 	def _cmd_ringlink(self, active: str = ""):
 		"""Turn RingLink on or off, or show it"""
 		active = active.lower()

@@ -13,7 +13,7 @@ from CommonClient import (
 )
 from NetUtils import ClientStatus
 
-from ..game import addresses, perf, probe, scoredat
+from ..game import addresses, scoredat
 from . import captures, deathlink, detect, guard, receive, ringlink, tracker, traps
 from .commands import TouhouClientProcessor, log_build
 from ..Items import item_table
@@ -22,7 +22,7 @@ from ..Options import DeathLinkAmnesty, DeathLinkTrigger, LimitLives
 from ..data import DISPLAY_NAME, SHORT_NAME, SHOT_TYPE_LIST
 from ..game.addresses import GAME_NAME
 from ..game.patching import PatchMismatch, patch_value, safe_patch
-from ..game.probe import read_entry, read_int, resolve, write_entry, write_int
+from ..game.entries import read_entry, read_int, resolve, write_entry, write_int
 from ..game.state import GameState, read_state
 
 ITEM_NAMES = {data.code: name for name, data in item_table.items()}
@@ -100,8 +100,7 @@ class TouhouContext(CommonContext):
 		if not self.slot_data:
 			return ["Connect to see the tracker."]
 		missing = [LOCATION_NAMES.get(location) for location in self.missing_locations - self.locations_found]
-		with perf.span("tracker"):
-			return tracker.report(self.received_names(), filter(None, missing), self.slot_data, self.captured_cards())
+		return tracker.report(self.received_names(), filter(None, missing), self.slot_data, self.captured_cards())
 
 	def make_gui(self):
 		manager, ctx = super().make_gui(), self
@@ -176,8 +175,7 @@ class TouhouContext(CommonContext):
 	async def poll(self, controller, prev, runs):
 		"""One loop tick: send checks for prev -> now, write new items. -> (state, runs).
 		The steps run in this order; each one's writes land before the next reads the game."""
-		with perf.span("read_state"):
-			state = read_state(controller)
+		state = read_state(controller)
 		names = self.received_names()
 		# Every seed starts with a shot type, so no items yet means ReceivedItems hasn't come: don't filter.
 		shots = guard.unlocked_shots(names) if self.slot is not None and self.items_received else None
@@ -223,7 +221,6 @@ class TouhouContext(CommonContext):
 		# continued stage's runs found then still count; keep a voided flag with runs_found if that matters.
 		tick.stage_continues = self.stage_continues if tick.shots is not None else None
 
-	@perf.traced
 	def track_cards(self, tick):
 		"""-> (spell cards declared in this boss-field run, whether the card running last tick ended)."""
 		state, card = tick.state, None
@@ -263,7 +260,6 @@ class TouhouContext(CommonContext):
 		self.runs_found.clear()
 		await self.detect_captures(tick.controller, tick.state, tick.lower, tick.shots, tick.received)
 
-	@perf.traced
 	def guard_menu(self, tick):
 		"""Move the menu cursor off a difficulty or shot that isn't unlocked."""
 		cursor = guard.correct(tick.state, guard.unlocked_difficulties(tick.lower, self.slot_data), tick.shots)
@@ -279,7 +275,6 @@ class TouhouContext(CommonContext):
 		self.items_applied, self.traps_seen = max(self.items_applied, counts[0] or 0), max(self.traps_seen, counts[1] or 0)
 		return counts
 
-	@perf.traced
 	def apply_items(self, tick, names, counts):
 		"""Write the lives, power and difficulty the new items give, and play their sound. -> the item writes."""
 		state, applied = tick.state, self.items_applied
@@ -289,8 +284,6 @@ class TouhouContext(CommonContext):
 		started = bool(tick.prev and not tick.prev.in_game and state.in_game and self.practice_seed()) or (self.start_pending and state.in_game)
 		self.start_pending = started and counts is None
 		writes, self.items_applied = receive.apply_new(names, applied, state, self.limit_lives, started) if counts is not None else ([], applied)
-		if started and probe.write_log:
-			logger.info(f"Run start (stage {state.stage}): {state.lives} lives, power {(state.power or 0) / 20:.2f} from the run init")
 		if self.items_applied > applied and receive.in_run(state):
 			logger.info(f"Applied: {', '.join(name for name in names[applied:self.items_applied] if name)}")
 		for entry, value in writes + receive.difficulty_writes(state, tick.lower, self.slot_data):
@@ -313,7 +306,6 @@ class TouhouContext(CommonContext):
 		if grown:  # after the writes: a crash in between replays one tick's items, never loses them
 			await self.send_msgs(grown)
 
-	@perf.traced
 	def run_traps(self, tick, writes):
 		"""Fire the next queued trap and run the active ones. -> the state as it reads after the item and trap writes."""
 		controller = tick.controller
@@ -351,7 +343,6 @@ class TouhouContext(CommonContext):
 			write_int(tick.controller, entry, value)
 		self.link_prev = receive.with_writes(written, ring_writes)
 
-	@perf.traced
 	def patch_code(self, tick, names):
 		"""Patch the lives and power the game's run init gives, from the items received."""
 		controller = tick.controller
@@ -433,7 +424,6 @@ class TouhouContext(CommonContext):
 		names = {LOCATION_NAMES.get(location) for location in self.checked_locations | self.locations_found}
 		return {name[1:].split("] ")[0] for name in names if name and name.endswith("] Stage 6 Clear")}
 
-	@perf.traced
 	def unlock_extra(self, controller, shots):
 		"""Set the Extra bit of `shots` in the live save; the menus read it, so no run is needed. Skipped until the save loads."""
 		if not shots:
@@ -446,7 +436,6 @@ class TouhouContext(CommonContext):
 		if new != current:
 			write_entry(controller, addresses.ADDR_EXTRA_UNLOCK, new)
 
-	@perf.traced
 	def unlock_practice(self, controller, rows):
 		"""Unlock `rows` in each shot's Practice table; the menu reads it live, so no run is needed. Only entries unlocked
 		in this game process are ever locked again (receive.practice_unlock). Skipped until the save loads."""
@@ -472,7 +461,7 @@ class TouhouContext(CommonContext):
 			return
 		sound_id = addresses.SOUND_IDS[kind]
 		if addresses.ADDR_CUSTOM_SOUND_ID is None or sound_id is None:
-			logger.info(f"Item sound ({kind}): pending the sound cave (ticket 40)")
+			logger.info(f"Item sound ({kind}): pending the sound cave")
 			return
 		if self.sound_cave is not controller:  # once per game process; a failed install retries on the next sound
 			base = controller.base_address
@@ -496,7 +485,7 @@ class TouhouContext(CommonContext):
 		self.continue_lives = (controller, lives)
 		site = addresses.ADDR_NORMAL_CONTINUE_LIVES
 		if site is None:
-			logger.info(f"Continue lives ({lives}): pending the continue-lives code site (probe batch 32, R2)")
+			logger.info(f"Continue lives ({lives}): pending the continue-lives code site")
 			return
 		try:
 			patch_value(controller, controller.base_address + addresses.ADDR_NORMAL_CONTINUE_LIVES, addresses.EXPECTED_BYTES["ADDR_NORMAL_CONTINUE_LIVES"], addresses.NORMAL_CONTINUE_LIVES_CODE, lives)
@@ -547,8 +536,7 @@ async def game_loop(ctx: TouhouContext):
 			controller, prev, runs = None, None, 0
 			continue
 		try:
-			with perf.span("poll"):  # includes the awaits on the server
-				prev, runs = await ctx.poll(controller, prev, runs)
+			prev, runs = await ctx.poll(controller, prev, runs)
 		except Exception:
 			logger.exception("Game loop tick failed")  # keep prev and runs: the stage's run count must survive
 

@@ -108,4 +108,4 @@ EXPECTED_BYTES = {
 	"ADDR_SOUND_HACK_2": bytes(len(SOUND_CAVE)),
 }
 
-PROBE_TABLE = {name: value for name, value in globals().items() if name.startswith("ADDR_")}
+ADDRESS_TABLE = {name: value for name, value in globals().items() if name.startswith("ADDR_")}
