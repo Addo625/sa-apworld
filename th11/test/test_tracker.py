@@ -1,7 +1,7 @@
 import unittest
 
 from ..Locations import location_table
-from ..tracker import location_stage, report
+from ..client.tracker import location_stage, report
 
 # Playtest1's gates: stages 3-4 lives 1-2, power 1-2, Hard; 5-6 up to 4/4, Normal.
 SLOT = {"mode": 0, "stage_unlock": 0, "progressive_stage": 1, "stage_requirements": [

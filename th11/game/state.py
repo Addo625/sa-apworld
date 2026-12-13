@@ -3,7 +3,8 @@ Game state decoding from the address table. Pure: works on {entry name: value} o
 """
 from typing import NamedTuple, Optional
 
-from . import Variables
+from .. import data
+from . import addresses
 from .probe import read_entry
 
 STATE_ENTRIES = [
@@ -52,8 +53,8 @@ def decode_state(values) -> GameState:
 		menu_cursor=values.get("ADDR_MENU_CURSOR"),
 		stage=values.get("ADDR_STAGE"),
 		difficulty=values.get("ADDR_DIFFICULTY"),
-		character=Variables.CHARACTERS_LIST[character] if valid else None,
-		shot=Variables.SHOT_TYPE_LIST[character * 3 + shot] if valid else None,
+		character=data.CHARACTERS_LIST[character] if valid else None,
+		shot=data.SHOT_TYPE_LIST[character * 3 + shot] if valid else None,
 		lives=values.get("ADDR_LIVES"),
 		power=values.get("ADDR_POWER"),
 		flags=values.get("ADDR_GAME_FLAGS"),
@@ -63,4 +64,4 @@ def decode_state(values) -> GameState:
 
 
 def read_state(reader) -> GameState:
-	return decode_state({name: read_entry(reader, getattr(Variables, name)) for name in STATE_ENTRIES})
+	return decode_state({name: read_entry(reader, getattr(addresses, name)) for name in STATE_ENTRIES})

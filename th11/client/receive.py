@@ -4,11 +4,12 @@ Item application: received item names -> memory writes. Pure, no memory access.
 """
 from collections import Counter
 
-from . import Variables, scoredat
+from .. import data
+from ..game import addresses, scoredat
 from .guard import unlocked_difficulties
-from .Items import item_table
-from .Options import ExtraStage, Mode, ProgressiveStage, StageUnlock
-from .Rules import goal_key_lock, goal_met, key_locks, stage_unlocked
+from ..Items import item_table
+from ..Options import ExtraStage, Mode, ProgressiveStage, StageUnlock
+from ..Rules import goal_key_lock, goal_met, key_locks, stage_unlocked
 
 MAX_LIVES = 9  # probe 06 S3: Practice starts at 9
 MAX_POWER = 80  # 4.00 in units of 0.05 (probe 06)
@@ -19,7 +20,7 @@ UNLOCK_ITEMS = {"Lower Difficulty"} | {
 PRACTICE_TABLE_SIZE = len(scoredat.LEVELS) * len(scoredat.STAGES) * scoredat.PRACTICE_SIZE
 SHOT_GROUP = {  # a shot's unlock group, as Rules.owner_groups names it
 	StageUnlock.option_global: lambda shot: "",
-	StageUnlock.option_by_character: Variables.SHOT_TO_CHARACTER.get,
+	StageUnlock.option_by_character: data.SHOT_TO_CHARACTER.get,
 	StageUnlock.option_by_shot_type: lambda shot: shot,
 }
 
@@ -49,11 +50,11 @@ def extra_shots(item_names, slot_data, cleared=()):
 	if not extra:
 		return set()
 	if normal and not apart:
-		return {i for i, shot in enumerate(Variables.SHOT_TYPE_LIST) if Variables.CHARACTER_TO_ITEM[shot][0] in item_names
-			and (shot in cleared or Variables.SHOT_TO_CHARACTER[shot] in cleared)}
+		return {i for i, shot in enumerate(data.SHOT_TYPE_LIST) if data.CHARACTER_TO_ITEM[shot][0] in item_names
+			and (shot in cleared or data.SHOT_TO_CHARACTER[shot] in cleared)}
 	state, group = Received(item_names), SHOT_GROUP[slot_data.get("stage_unlock", StageUnlock.default)]
 	progressive = slot_data.get("progressive_stage", ProgressiveStage.default)
-	return {i for i, shot in enumerate(Variables.SHOT_TYPE_LIST) if state.has(Variables.CHARACTER_TO_ITEM[shot][0], None)
+	return {i for i, shot in enumerate(data.SHOT_TYPE_LIST) if state.has(data.CHARACTER_TO_ITEM[shot][0], None)
 		and stage_unlocked(state, None, group(shot), 7, progressive, apart, normal, key_locks(slot_data)[7])}
 
 
@@ -69,7 +70,7 @@ def stage_open(item_names, slot_data, shot, level):
 
 def extra_unlock(current: bytes, shots):
 	"""The per-shot ending bytes with Extra's bit set for `shots`; other bits (endings seen) are kept, nothing is locked."""
-	return bytes(byte | Variables.EXTRA_UNLOCK_BIT if i in shots else byte for i, byte in enumerate(current))
+	return bytes(byte | addresses.EXTRA_UNLOCK_BIT if i in shots else byte for i, byte in enumerate(current))
 
 
 def practice_open(item_names, slot_data):
@@ -81,7 +82,7 @@ def practice_open(item_names, slot_data):
 	normal = slot_data.get("mode", Mode.option_practice) != Mode.option_practice
 	difficulties = unlocked_difficulties(item_names.count("Lower Difficulty"), slot_data)
 	keys = key_locks(slot_data)  # the game's lock: no slack, that's only logic's margin (75)
-	return {(i, level, stage) for i, shot in enumerate(Variables.SHOT_TYPE_LIST) if state.has(Variables.CHARACTER_TO_ITEM[shot][0], None)
+	return {(i, level, stage) for i, shot in enumerate(data.SHOT_TYPE_LIST) if state.has(data.CHARACTER_TO_ITEM[shot][0], None)
 		for stage in range(1, 7) if stage_unlocked(state, None, group(shot), stage, progressive, normal=normal, keys=keys[stage])
 		for level in difficulties}
 
@@ -119,15 +120,15 @@ def apply(item_name, state, limit_lives=MAX_LIVES):
 	if not in_run(state):
 		return []
 	if item_name == "+1 Life":
-		return [(Variables.ADDR_LIVES, max(state.lives, min(state.lives + 1, limit_lives, MAX_LIVES)))]
+		return [(addresses.ADDR_LIVES, max(state.lives, min(state.lives + 1, limit_lives, MAX_LIVES)))]
 	if item_name in POWER and state.power is not None:
-		return [(Variables.ADDR_POWER, min(state.power + POWER[item_name], MAX_POWER))]
+		return [(addresses.ADDR_POWER, min(state.power + POWER[item_name], MAX_POWER))]
 	return []
 
 
 def with_writes(state, writes):
 	"""state as it reads once lives/power writes land."""
-	return state._replace(**{"lives" if entry == Variables.ADDR_LIVES else "power": value for entry, value in writes})
+	return state._replace(**{"lives" if entry == addresses.ADDR_LIVES else "power": value for entry, value in writes})
 
 
 def practice_power(item_names):
@@ -165,7 +166,7 @@ def difficulty_for(lower, slot_data):
 	"""normal_dynamic: the lowest difficulty `lower` Lower Difficulty items open, never Easy (EoSD). Else None: the player picks."""
 	if slot_data.get("mode") != Mode.option_normal_dynamic:
 		return None
-	return max(1, Variables.lowest_unlocked(lower, slot_data.get("exclude_lunatic")))
+	return max(1, data.lowest_unlocked(lower, slot_data.get("exclude_lunatic")))
 
 
 def difficulty_writes(state, lower, slot_data):
@@ -173,7 +174,7 @@ def difficulty_writes(state, lower, slot_data):
 	target = difficulty_for(lower, slot_data)
 	if target is None or not in_run(state) or state.stage not in range(1, 7) or state.difficulty not in range(4) or state.difficulty == target:
 		return []
-	return [(Variables.ADDR_DIFFICULTY, target)]
+	return [(addresses.ADDR_DIFFICULTY, target)]
 
 
 def continue_lives(item_names, limit_lives=MAX_LIVES):

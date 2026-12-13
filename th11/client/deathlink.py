@@ -3,7 +3,7 @@ DeathLink (EoSD death_link_loop): lives read each poll -> deaths to send. Pure, 
 """
 import logging
 
-from .Options import DeathLinkAmnesty, DeathLinkTrigger
+from ..Options import DeathLinkAmnesty, DeathLinkTrigger
 
 logger = logging.getLogger("Client")
 

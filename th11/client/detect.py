@@ -1,12 +1,12 @@
 """
 Location detection: compares two decoded GameStates. Pure, no memory access.
 """
-from .Locations import location_table
+from ..Locations import location_table
 from .guard import unlocked_difficulties
-from .Options import Mode
+from ..Options import Mode
 from .receive import stage_open
-from .state import PRACTICE_FLAG
-from .Variables import DIFFICULTY_LIST, STAGE4_APPEARANCES, STAGES_LIST, lowest_unlocked
+from ..game.state import PRACTICE_FLAG
+from ..data import DIFFICULTY_LIST, STAGE4_APPEARANCES, STAGES_LIST, lowest_unlocked
 
 
 def run_checks(stage, cards=0):

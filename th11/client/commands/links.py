@@ -5,7 +5,7 @@ import asyncio
 
 from CommonClient import ClientCommandProcessor, logger
 
-from ..Options import DeathLinkAmnesty, DeathLinkTrigger, LimitLives
+from ...Options import DeathLinkAmnesty, DeathLinkTrigger, LimitLives
 
 
 class LinkCommands(ClientCommandProcessor):

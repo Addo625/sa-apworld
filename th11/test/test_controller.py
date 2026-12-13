@@ -3,7 +3,7 @@ import types
 import unittest
 from unittest import mock
 
-from .. import probe
+from ..game import probe
 
 
 def fake_pymem(base, image=b"MZ\x90\x00"):
@@ -34,7 +34,7 @@ def fake_pymem(base, image=b"MZ\x90\x00"):
 def controller_with(base, image=b"MZ\x90\x00"):
 	with mock.patch.dict(sys.modules, fake_pymem(base, image)):
 		sys.modules.pop(__package__.rsplit(".", 1)[0] + ".gameController", None)
-		from ..gameController import gameController
+		from ..game.memory import gameController
 		try:
 			return gameController()
 		finally:

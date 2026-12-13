@@ -1,7 +1,8 @@
 """
 Menu guard rail: keeps the menu cursor off locked difficulties, characters and shot types. Pure, no memory access.
 """
-from .Variables import CHARACTER_TO_ITEM, CHARACTERS_LIST, MENU_CHARACTER, MENU_DIFFICULTY, MENU_SHOT, SHOT_TYPE_LIST, lowest_unlocked
+from ..data import CHARACTER_TO_ITEM, CHARACTERS_LIST, SHOT_TYPE_LIST, lowest_unlocked
+from ..game.addresses import MENU_CHARACTER, MENU_DIFFICULTY, MENU_SHOT
 
 
 def unlocked_shots(item_names):

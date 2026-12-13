@@ -13,15 +13,17 @@ from CommonClient import (
 )
 from NetUtils import ClientStatus
 
-from . import Variables, captures, deathlink, detect, guard, perf, probe, receive, ringlink, scoredat, tracker, traps
+from ..game import addresses, perf, probe, scoredat
+from . import captures, deathlink, detect, guard, receive, ringlink, tracker, traps
 from .commands import TouhouClientProcessor, log_build
-from .Items import item_table
-from .Locations import location_table
-from .Options import DeathLinkAmnesty, DeathLinkTrigger, LimitLives
-from .Variables import DISPLAY_NAME, GAME_NAME, SHORT_NAME
-from .patching import PatchMismatch, patch_value, safe_patch
-from .probe import read_entry, read_int, resolve, write_entry, write_int
-from .state import GameState, read_state
+from ..Items import item_table
+from ..Locations import location_table
+from ..Options import DeathLinkAmnesty, DeathLinkTrigger, LimitLives
+from ..data import DISPLAY_NAME, SHORT_NAME, SHOT_TYPE_LIST
+from ..game.addresses import GAME_NAME
+from ..game.patching import PatchMismatch, patch_value, safe_patch
+from ..game.probe import read_entry, read_int, resolve, write_entry, write_int
+from ..game.state import GameState, read_state
 
 ITEM_NAMES = {data.code: name for name, data in item_table.items()}
 LOCATION_NAMES = {code: name for name, code in location_table.items()}
@@ -168,8 +170,8 @@ class TouhouContext(CommonContext):
 
 	def kill(self, controller):
 		"""Put a playing player in the hit state, as a bullet does (skipping its invincibility checks); the game takes the life."""
-		if read_entry(controller, Variables.ADDR_PLAYER_STATE) == Variables.PLAYER_STATE_PLAY:
-			write_int(controller, Variables.ADDR_PLAYER_STATE, Variables.PLAYER_STATE_HIT)
+		if read_entry(controller, addresses.ADDR_PLAYER_STATE) == addresses.PLAYER_STATE_PLAY:
+			write_int(controller, addresses.ADDR_PLAYER_STATE, addresses.PLAYER_STATE_HIT)
 
 	async def poll(self, controller, prev, runs):
 		"""One loop tick: send checks for prev -> now, write new items. -> (state, runs).
@@ -225,9 +227,9 @@ class TouhouContext(CommonContext):
 	def track_cards(self, tick):
 		"""-> (spell cards declared in this boss-field run, whether the card running last tick ended)."""
 		state, card = tick.state, None
-		if state.boss_present and (read_entry(tick.controller, Variables.ADDR_SPELL_FLAGS) or 0) & Variables.SPELL_ACTIVE:
-			card = read_entry(tick.controller, Variables.ADDR_SPELL_ID)
-			card = card if card in range(Variables.SPELL_CARD_COUNT) else None
+		if state.boss_present and (read_entry(tick.controller, addresses.ADDR_SPELL_FLAGS) or 0) & addresses.SPELL_ACTIVE:
+			card = read_entry(tick.controller, addresses.ADDR_SPELL_ID)
+			card = card if card in range(addresses.SPELL_CARD_COUNT) else None
 		if card is not None:
 			self.run_cards.add(card)
 		cards, card_ended = len(self.run_cards), self.active_card is not None and card != self.active_card
@@ -266,7 +268,7 @@ class TouhouContext(CommonContext):
 		"""Move the menu cursor off a difficulty or shot that isn't unlocked."""
 		cursor = guard.correct(tick.state, guard.unlocked_difficulties(tick.lower, self.slot_data), tick.shots)
 		if cursor is not None:
-			write_int(tick.controller, Variables.ADDR_MENU_CURSOR, cursor)
+			write_int(tick.controller, addresses.ADDR_MENU_CURSOR, cursor)
 
 	def server_counts(self):
 		"""-> the server's [items applied, traps queued], or None until they arrive. The server keeps them, so a
@@ -315,7 +317,7 @@ class TouhouContext(CommonContext):
 	def run_traps(self, tick, writes):
 		"""Fire the next queued trap and run the active ones. -> the state as it reads after the item and trap writes."""
 		controller = tick.controller
-		speeds = [read_entry(controller, getattr(Variables, name)) for name in traps.SPEED_ENTRIES]
+		speeds = [read_entry(controller, getattr(addresses, name)) for name in traps.SPEED_ENTRIES]
 		written = receive.with_writes(tick.state, writes)
 		trap_writes, new_speeds = traps.tick(self.traps, time.monotonic(), written, None if None in speeds else speeds)
 		for entry, value in trap_writes:
@@ -325,7 +327,7 @@ class TouhouContext(CommonContext):
 			# After the trap's writes, so a -1 Life's stars are redrawn by the cave like +1 Life's.
 			self.play_sound(controller, "trap")
 		for name, value in zip(traps.SPEED_ENTRIES, new_speeds or []):
-			write_int(controller, getattr(Variables, name), value)
+			write_int(controller, getattr(addresses, name), value)
 		return receive.with_writes(written, trap_writes)
 
 	async def run_links(self, tick, written):
@@ -385,9 +387,9 @@ class TouhouContext(CommonContext):
 		if not self.slot_data.get("spell_card_keys"):
 			return
 		card = None
-		if state.in_game and state.shot is not None and (read_entry(controller, Variables.ADDR_SPELL_FLAGS) or 0) & Variables.SPELL_ACTIVE:
-			card = read_entry(controller, Variables.ADDR_SPELL_ID)
-			card = card if card in range(Variables.SPELL_CARD_COUNT) else None
+		if state.in_game and state.shot is not None and (read_entry(controller, addresses.ADDR_SPELL_FLAGS) or 0) & addresses.SPELL_ACTIVE:
+			card = read_entry(controller, addresses.ADDR_SPELL_ID)
+			card = card if card in range(addresses.SPELL_CARD_COUNT) else None
 		running = self.spell_running  # (controller, card, its capture count at the start, run state) or None
 		if running and (running[0] is not controller or running[1] != card):
 			self.spell_running = None
@@ -401,7 +403,7 @@ class TouhouContext(CommonContext):
 	def card_count(self, controller, shot, card):
 		"""`shot`'s capture count for `card` in the live save, or None if unreadable."""
 		try:
-			return read_int(controller, captures.count_address(resolve(controller, Variables.ADDR_SPELL_CARDS), shot, card), signed=True)
+			return read_int(controller, captures.count_address(resolve(controller, addresses.ADDR_SPELL_CARDS), shot, card), signed=True)
 		except Exception:
 			return None
 
@@ -437,12 +439,12 @@ class TouhouContext(CommonContext):
 		if not shots:
 			return
 		try:
-			current = controller.read_bytes(resolve(controller, Variables.ADDR_EXTRA_UNLOCK), len(Variables.SHOT_TYPE_LIST))
+			current = controller.read_bytes(resolve(controller, addresses.ADDR_EXTRA_UNLOCK), len(SHOT_TYPE_LIST))
 		except Exception:  # null save pointer before the title loads it: retried next tick, so no log spam
 			return
 		new = receive.extra_unlock(current, shots)
 		if new != current:
-			write_entry(controller, Variables.ADDR_EXTRA_UNLOCK, new)
+			write_entry(controller, addresses.ADDR_EXTRA_UNLOCK, new)
 
 	@perf.traced
 	def unlock_practice(self, controller, rows):
@@ -450,9 +452,9 @@ class TouhouContext(CommonContext):
 		in this game process are ever locked again (receive.practice_unlock). Skipped until the save loads."""
 		if self.practice_ours[0] is not controller:  # a restarted game reloaded the save from disk
 			self.practice_ours = (controller, set())
-		offsets = [shot * scoredat.CLEAR_SIZE for shot in range(len(Variables.SHOT_TYPE_LIST))]
+		offsets = [shot * scoredat.CLEAR_SIZE for shot in range(len(SHOT_TYPE_LIST))]
 		try:
-			table = resolve(controller, Variables.ADDR_PRACTICE_UNLOCK)
+			table = resolve(controller, addresses.ADDR_PRACTICE_UNLOCK)
 			tables = [controller.read_bytes(table + offset, receive.PRACTICE_TABLE_SIZE) for offset in offsets]
 		except Exception:  # null save pointer before the title loads it: retried next tick, so no log spam
 			return
@@ -460,7 +462,7 @@ class TouhouContext(CommonContext):
 			new, ours = receive.practice_unlock(current, shot, rows, self.practice_ours[1])
 			self.practice_ours = (controller, ours)
 			if new != current:
-				write_entry(controller, Variables.ADDR_PRACTICE_UNLOCK, new, offset)
+				write_entry(controller, addresses.ADDR_PRACTICE_UNLOCK, new, offset)
 
 	def play_sound(self, controller, kind):
 		"""MoF playSound: write the kind's sound ID for the sound cave to play on the game thread."""
@@ -468,36 +470,36 @@ class TouhouContext(CommonContext):
 			return
 		if not self.item_sound:
 			return
-		sound_id = Variables.SOUND_IDS[kind]
-		if Variables.ADDR_CUSTOM_SOUND_ID is None or sound_id is None:
+		sound_id = addresses.SOUND_IDS[kind]
+		if addresses.ADDR_CUSTOM_SOUND_ID is None or sound_id is None:
 			logger.info(f"Item sound ({kind}): pending the sound cave (ticket 40)")
 			return
 		if self.sound_cave is not controller:  # once per game process; a failed install retries on the next sound
 			base = controller.base_address
 			try:
 				# The cave before the call into it; a site already patched (an earlier client, same game) is kept.
-				if controller.read_bytes(base + Variables.ADDR_SOUND_HACK_2, len(Variables.SOUND_CAVE)) != Variables.SOUND_CAVE:
-					safe_patch(controller, base + Variables.ADDR_SOUND_HACK_2, Variables.EXPECTED_BYTES["ADDR_SOUND_HACK_2"], Variables.SOUND_CAVE)
-				if controller.read_bytes(base + Variables.ADDR_SOUND_HACK_1, len(Variables.SOUND_HOOK)) != Variables.SOUND_HOOK:
+				if controller.read_bytes(base + addresses.ADDR_SOUND_HACK_2, len(addresses.SOUND_CAVE)) != addresses.SOUND_CAVE:
+					safe_patch(controller, base + addresses.ADDR_SOUND_HACK_2, addresses.EXPECTED_BYTES["ADDR_SOUND_HACK_2"], addresses.SOUND_CAVE)
+				if controller.read_bytes(base + addresses.ADDR_SOUND_HACK_1, len(addresses.SOUND_HOOK)) != addresses.SOUND_HOOK:
 					# The game runs this call every frame: safe_patch freezes it for the write (batch 44 #12).
-					safe_patch(controller, base + Variables.ADDR_SOUND_HACK_1, Variables.EXPECTED_BYTES["ADDR_SOUND_HACK_1"], Variables.SOUND_HOOK)
+					safe_patch(controller, base + addresses.ADDR_SOUND_HACK_1, addresses.EXPECTED_BYTES["ADDR_SOUND_HACK_1"], addresses.SOUND_HOOK)
 			except PatchMismatch as e:
 				logger.error(f"Item sound ({kind}) not played, unexpected game code: {e}")
 				return
 			self.sound_cave = controller
-		write_int(controller, Variables.ADDR_CUSTOM_SOUND_ID, sound_id)
+		write_int(controller, addresses.ADDR_CUSTOM_SOUND_ID, sound_id)
 
 	def patch_continue_lives(self, controller, lives):
 		"""Normal mode: a continue restores the lives from items (MoF setNormalContinueLives). Once per value and game process."""
 		if self.continue_lives == (controller, lives):
 			return
 		self.continue_lives = (controller, lives)
-		site = Variables.ADDR_NORMAL_CONTINUE_LIVES
+		site = addresses.ADDR_NORMAL_CONTINUE_LIVES
 		if site is None:
 			logger.info(f"Continue lives ({lives}): pending the continue-lives code site (probe batch 32, R2)")
 			return
 		try:
-			patch_value(controller, controller.base_address + Variables.ADDR_NORMAL_CONTINUE_LIVES, Variables.EXPECTED_BYTES["ADDR_NORMAL_CONTINUE_LIVES"], Variables.NORMAL_CONTINUE_LIVES_CODE, lives)
+			patch_value(controller, controller.base_address + addresses.ADDR_NORMAL_CONTINUE_LIVES, addresses.EXPECTED_BYTES["ADDR_NORMAL_CONTINUE_LIVES"], addresses.NORMAL_CONTINUE_LIVES_CODE, lives)
 		except PatchMismatch as e:
 			logger.error(f"Continue lives not patched, unexpected game code: {e}")
 
@@ -508,7 +510,7 @@ class TouhouContext(CommonContext):
 			return
 		self.practice_lives = (controller, lives)
 		try:
-			patch_value(controller, controller.base_address + Variables.ADDR_PRACTICE_STARTING_LIVES, Variables.EXPECTED_BYTES["ADDR_PRACTICE_STARTING_LIVES"], Variables.PRACTICE_STARTING_LIVES_CODE, lives)
+			patch_value(controller, controller.base_address + addresses.ADDR_PRACTICE_STARTING_LIVES, addresses.EXPECTED_BYTES["ADDR_PRACTICE_STARTING_LIVES"], addresses.PRACTICE_STARTING_LIVES_CODE, lives)
 		except PatchMismatch as e:
 			logger.error(f"Practice lives not patched, unexpected game code: {e}")
 
@@ -519,14 +521,14 @@ class TouhouContext(CommonContext):
 			return
 		self.practice_power = (controller, power)
 		try:
-			patch_value(controller, controller.base_address + Variables.ADDR_PRACTICE_STARTING_POWER, Variables.EXPECTED_BYTES["ADDR_PRACTICE_STARTING_POWER"], Variables.PRACTICE_STARTING_POWER_CODE, power)
+			patch_value(controller, controller.base_address + addresses.ADDR_PRACTICE_STARTING_POWER, addresses.EXPECTED_BYTES["ADDR_PRACTICE_STARTING_POWER"], addresses.PRACTICE_STARTING_POWER_CODE, power)
 		except PatchMismatch as e:
 			logger.error(f"Practice power not patched, unexpected game code: {e}")
 
 
 async def game_loop(ctx: TouhouContext):
 	"""Attach to th11.exe, poll it every POLL_SECONDS, reattach when the process restarts."""
-	from .gameController import gameController
+	from ..game.memory import gameController
 	controller, prev, runs = None, None, 0
 	while not ctx.exit_event.is_set():
 		await asyncio.sleep(POLL_SECONDS)

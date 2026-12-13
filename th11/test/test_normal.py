@@ -1,11 +1,13 @@
 import unittest
 from pathlib import Path
 
-from .. import Variables, receive, test as bases
+from ..game import addresses
+from ..client import receive
+from .. import test as bases
 from ..Options import Mode
-from ..detect import step
-from ..patching import PatchMismatch, patch_value
-from ..state import decode_state
+from ..client.detect import step
+from ..game.patching import PatchMismatch, patch_value
+from ..game.state import decode_state
 from .test_detect import ids, play
 from .test_state import BASE, S0, FakeMemory
 from .test_extra import EXTRA
@@ -67,13 +69,13 @@ class TestNormalClient(unittest.TestCase):
 		self.assertEqual(receive.difficulty_for(1, {**dynamic, "exclude_lunatic": True}), 1)
 		self.assertIsNone(receive.difficulty_for(2, {"mode": Mode.option_normal_static}))
 		in_stage = play(1, ADDR_DIFFICULTY=3)
-		self.assertEqual(receive.difficulty_writes(in_stage, 2, dynamic), [(Variables.ADDR_DIFFICULTY, 1)])
+		self.assertEqual(receive.difficulty_writes(in_stage, 2, dynamic), [(addresses.ADDR_DIFFICULTY, 1)])
 		self.assertEqual(receive.difficulty_writes(play(1, ADDR_DIFFICULTY=1), 2, dynamic), [])
 		self.assertEqual(receive.difficulty_writes(decode_state(S0), 2, dynamic), [])  # not in a run
 
 	def test_continue_lives_patch_uses_guard(self):
 		memory = FakeMemory()
-		site, original, code = BASE + Variables.ADDR_NORMAL_CONTINUE_LIVES, Variables.EXPECTED_BYTES["ADDR_NORMAL_CONTINUE_LIVES"], Variables.NORMAL_CONTINUE_LIVES_CODE
+		site, original, code = BASE + addresses.ADDR_NORMAL_CONTINUE_LIVES, addresses.EXPECTED_BYTES["ADDR_NORMAL_CONTINUE_LIVES"], addresses.NORMAL_CONTINUE_LIVES_CODE
 		memory.set(site, original)
 		patch_value(memory, site, original, code, 5)
 		self.assertEqual(memory.writes, [(site, bytes.fromhex("b8 05 00 00 00 eb 17 90"))])
@@ -93,11 +95,11 @@ class TestNormalClient(unittest.TestCase):
 		"""th11.exe v1.00a: the original bytes sit at the site, and the patch's jump lands on the Practice branch's
 		mov [lives], eax (A3 18 57 4A 00) right before the shared continuation at 0x41FA5B."""
 		exe = GAME.read_bytes()
-		offset = Variables.ADDR_NORMAL_CONTINUE_LIVES - 0x1000 + 0x400  # .text: RVA 0x1000 at file offset 0x400
-		original = Variables.EXPECTED_BYTES["ADDR_NORMAL_CONTINUE_LIVES"]
+		offset = addresses.ADDR_NORMAL_CONTINUE_LIVES - 0x1000 + 0x400  # .text: RVA 0x1000 at file offset 0x400
+		original = addresses.EXPECTED_BYTES["ADDR_NORMAL_CONTINUE_LIVES"]
 		self.assertEqual(exe[offset:offset + len(original)], original)
 		self.assertEqual(exe[offset - 0xF1:offset - 0xEC], bytes.fromhex("be 02 00 00 00"))  # 0x41F947 mov esi, 2: vanilla lives
-		code = Variables.NORMAL_CONTINUE_LIVES_CODE(2)
+		code = addresses.NORMAL_CONTINUE_LIVES_CODE(2)
 		target = offset + 7 + code[6]  # jmp rel8 ends at site + 7
 		self.assertEqual(exe[target:target + 5], bytes.fromhex("a3 18 57 4a 00"))
 		self.assertEqual(target + 5, offset + 8 + original[7])  # the original jmp's target, 0x41FA5B
@@ -114,7 +116,7 @@ class TestNormalClient(unittest.TestCase):
 class TestPracticeStartingLives(unittest.TestCase):
 	def test_min_lives_adds_to_received(self):
 		"""59: min_lives + the +1 Life items, capped by limit_lives and the game's 9."""
-		from ..receive import practice_lives
+		from ..client.receive import practice_lives
 		self.assertEqual(practice_lives(["+1 Life"], {}), 1)
 		self.assertEqual(practice_lives(["+1 Life"], {"min_lives": 2}), 3)
 		self.assertEqual(practice_lives(["+1 Life"] * 8, {"min_lives": 8}), 9)
@@ -124,24 +126,24 @@ class TestPracticeStartingLives(unittest.TestCase):
 	def test_practice_starting_lives_site_bytes(self):
 		"""49: th11.exe v1.00a's Practice init sets lives with this exact instruction, and the patch keeps its shape."""
 		exe = GAME.read_bytes()
-		offset = Variables.ADDR_PRACTICE_STARTING_LIVES - 0x1000 + 0x400
-		original = Variables.EXPECTED_BYTES["ADDR_PRACTICE_STARTING_LIVES"]
+		offset = addresses.ADDR_PRACTICE_STARTING_LIVES - 0x1000 + 0x400
+		original = addresses.EXPECTED_BYTES["ADDR_PRACTICE_STARTING_LIVES"]
 		self.assertEqual(exe[offset:offset + len(original)], original)
-		self.assertEqual(Variables.PRACTICE_STARTING_LIVES_CODE(9), original)  # 9 restores vanilla
-		self.assertEqual(len(Variables.PRACTICE_STARTING_LIVES_CODE(3)), len(original))
+		self.assertEqual(addresses.PRACTICE_STARTING_LIVES_CODE(9), original)  # 9 restores vanilla
+		self.assertEqual(len(addresses.PRACTICE_STARTING_LIVES_CODE(3)), len(original))
 
 	@unittest.skipUnless(GAME.exists(), "no th11.exe (.games is gitignored)")
 	def test_practice_starting_power_site_bytes(self):
 		"""80: th11.exe v1.00a's run-init power block starts with these bytes, and the patch replaces just them."""
 		exe = GAME.read_bytes()
-		offset = Variables.ADDR_PRACTICE_STARTING_POWER - 0x1000 + 0x400
-		original = Variables.EXPECTED_BYTES["ADDR_PRACTICE_STARTING_POWER"]
+		offset = addresses.ADDR_PRACTICE_STARTING_POWER - 0x1000 + 0x400
+		original = addresses.EXPECTED_BYTES["ADDR_PRACTICE_STARTING_POWER"]
 		self.assertEqual(exe[offset:offset + len(original)], original)
 
 	def test_practice_starting_power_code(self):
 		"""mov dword [0x4A56E8], power; jmp 0x41FA99: 12 bytes over the block's first 12, the jump landing past the block."""
-		code = Variables.PRACTICE_STARTING_POWER_CODE(80)
-		self.assertEqual(len(code), len(Variables.EXPECTED_BYTES["ADDR_PRACTICE_STARTING_POWER"]))
+		code = addresses.PRACTICE_STARTING_POWER_CODE(80)
+		self.assertEqual(len(code), len(addresses.EXPECTED_BYTES["ADDR_PRACTICE_STARTING_POWER"]))
 		self.assertEqual(code[6:10], (80).to_bytes(4, "little"))
-		jump_end = 0x400000 + Variables.ADDR_PRACTICE_STARTING_POWER + len(code)
+		jump_end = 0x400000 + addresses.ADDR_PRACTICE_STARTING_POWER + len(code)
 		self.assertEqual(jump_end + code[11], 0x41FA99)

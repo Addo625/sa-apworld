@@ -3,8 +3,8 @@ Traps (EoSD/MoF trap_loop): received trap names -> memory writes over time. Pure
 """
 import logging
 
-from . import Variables
-from .Items import item_table
+from ..game import addresses
+from ..Items import item_table
 from .receive import in_run
 
 logger = logging.getLogger("Client")
@@ -43,7 +43,7 @@ class TrapState:
 
 
 def speeds_sourced():
-	return None not in [getattr(Variables, name) for name in SPEED_ENTRIES]
+	return None not in [getattr(addresses, name) for name in SPEED_ENTRIES]
 
 
 def tick(traps, now, state, speeds):
@@ -87,7 +87,7 @@ def tick(traps, now, state, speeds):
 		power, traps.drained_at = power - 1, now
 	writes = []
 	if lives != state.lives:
-		writes.append((Variables.ADDR_LIVES, lives))
+		writes.append((addresses.ADDR_LIVES, lives))
 	if power != state.power:
-		writes.append((Variables.ADDR_POWER, power))
+		writes.append((addresses.ADDR_POWER, power))
 	return writes, new_speeds

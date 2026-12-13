@@ -5,8 +5,9 @@ from BaseClasses import CollectionState, ItemClassification
 
 from .. import test as bases
 from ..Rules import key_locks, stage_rooms
-from ..Variables import CHARACTER_TO_ITEM, SPELL_CARD_COUNT, SPELL_CARD_SIZE, SPELL_CLEAR_OFFSET
-from ..captures import capture_location, count_address, owner, spell_slot
+from ..data import CHARACTER_TO_ITEM
+from ..game.addresses import SPELL_CARD_COUNT, SPELL_CARD_SIZE, SPELL_CLEAR_OFFSET
+from ..client.captures import capture_location, count_address, owner, spell_slot
 
 ALL_SHOTS = CHARACTER_TO_ITEM["Reimu"] + CHARACTER_TO_ITEM["Marisa"]
 STAGE3 = "[Reimu] Yuugi Defeated"
@@ -181,7 +182,7 @@ class TestCapturesNormalDynamic(bases.TH11TestBase):
 
 class TestCapturesSlotData(unittest.TestCase):
 	def test_client_and_tracker_read_the_same_caps(self):
-		from ..captures import captures_per_stage
+		from ..client.captures import captures_per_stage
 		self.assertEqual(captures_per_stage({"spell_card_keys": 1, "captures_per_stage": 6}), [3, 4, 4, 4, 5, 6])
 		self.assertEqual(captures_per_stage({"spell_card_keys": 1, "captures_per_stage": 6, "mode": 1}), [2, 4, 4, 4, 5, 6])
 		self.assertEqual(captures_per_stage({"spell_card_keys": 0, "captures_per_stage": 6}), [0] * 6)
@@ -255,7 +256,7 @@ class TestCaptureDetection(unittest.TestCase):
 		path = Path(__file__).resolve().parents[2] / ".games/sa/scoreth11.dat"
 		if not path.exists():
 			self.skipTest("no save (.games is gitignored)")
-		from .. import scoredat
+		from ..game import scoredat
 		chunk = [body for signature, _, _, body in scoredat.chunks(scoredat.decode(path.read_bytes())) if signature == "CR"][5]
 		records = chunk[scoredat.PRACTICE_OFFSET + 4 * 6 * scoredat.PRACTICE_SIZE:]
 		self.assertEqual(len(records), SPELL_CARD_COUNT * SPELL_CARD_SIZE)

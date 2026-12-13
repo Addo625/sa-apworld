@@ -1,8 +1,8 @@
 import unittest
 
 from ..Locations import location_table
-from ..detect import step
-from ..state import decode_state
+from ..client.detect import step
+from ..game.state import decode_state
 from .test_state import PRACTICE_S1, S0
 
 BOSS = 0x3100000
@@ -203,7 +203,7 @@ class TestStageGate(unittest.TestCase):
 	SHOTS = {"Reimu A"}
 
 	def test_practice_stage_beyond_next_stage_is_locked(self):
-		from ..detect import locked
+		from ..client.detect import locked
 		received, slot = ["Reimu A - Yukari", "Next Stage"], {"mode": 0, "stage_unlock": 0, "progressive_stage": 1}
 		self.assertIsNone(locked(play(2, ADDR_DIFFICULTY=3), self.SHOTS, 0, slot, received))
 		self.assertEqual(locked(play(3, ADDR_DIFFICULTY=3), self.SHOTS, 0, slot, received), "Reimu A Stage 3")
@@ -212,17 +212,17 @@ class TestStageGate(unittest.TestCase):
 
 	def test_practice_seed_start_runs_follow_stage_locks(self):
 		"""88: a Start run (no Practice flag) in a Practice seed counts for open stages, as a Practice run would."""
-		from ..detect import locked
+		from ..client.detect import locked
 		received, slot = ["Reimu A - Yukari", "Next Stage"], {"mode": 0, "stage_unlock": 0, "progressive_stage": 1}
 		self.assertIsNone(locked(play(2, ADDR_DIFFICULTY=3, ADDR_GAME_FLAGS=0), self.SHOTS, 0, slot, received))
 		self.assertEqual(locked(play(3, ADDR_DIFFICULTY=3, ADDR_GAME_FLAGS=0), self.SHOTS, 0, slot, received), "Reimu A Stage 3")
 
 	def test_normal_mode_stages_are_always_open(self):
-		from ..detect import locked
+		from ..client.detect import locked
 		self.assertIsNone(locked(play(6, ADDR_DIFFICULTY=3), self.SHOTS, 0, {"mode": 2}, ["Reimu A - Yukari"]))
 
 	def test_extra_needs_its_item(self):
-		from ..detect import locked
+		from ..client.detect import locked
 		slot = {"mode": 0, "stage_unlock": 0, "progressive_stage": 1, "extra_stage": 2}  # apart
 		received = ["Reimu A - Yukari"] + ["Next Stage"] * 5
 		self.assertEqual(locked(play(7, ADDR_DIFFICULTY=4), self.SHOTS, 0, slot, received), "Reimu A Stage Extra")

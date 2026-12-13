@@ -4,7 +4,7 @@ from Fill import distribute_items_restrictive
 from .. import test as bases
 from ..Rules import stage_rooms
 from ..Locations import location_table
-from ..Variables import CHARACTER_TO_ITEM, STAGE4_APPEARANCES, STARTING_ID
+from ..data import CHARACTER_TO_ITEM, STAGE4_APPEARANCES, STARTING_ID
 
 ALL_SHOTS = CHARACTER_TO_ITEM["Reimu"] + CHARACTER_TO_ITEM["Marisa"]
 STAGE3 = "[Reimu] Yuugi Defeated"

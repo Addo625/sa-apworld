@@ -2,9 +2,9 @@ import asyncio
 import unittest
 from unittest import mock
 
-from .. import Variables
-from ..ringlink import delta, receive
-from ..state import GameState
+from ..game import addresses
+from ..client.ringlink import delta, receive
+from ..game.state import GameState
 from .test_client import BASE, game_memory, received
 
 
@@ -14,7 +14,7 @@ def run(power, in_game=True, lives=2):
 
 def memory_with(power):
 	memory = game_memory()
-	memory.set(BASE + Variables.ADDR_POWER, power.to_bytes(4, "little"))
+	memory.set(BASE + addresses.ADDR_POWER, power.to_bytes(4, "little"))
 	return memory
 
 
@@ -37,12 +37,12 @@ class TestDelta(unittest.TestCase):
 
 class TestReceive(unittest.TestCase):
 	def test_adds_power(self):
-		self.assertEqual(receive(run(40), 5), [(Variables.ADDR_POWER, 45)])
-		self.assertEqual(receive(run(40), -5), [(Variables.ADDR_POWER, 35)])
+		self.assertEqual(receive(run(40), 5), [(addresses.ADDR_POWER, 45)])
+		self.assertEqual(receive(run(40), -5), [(addresses.ADDR_POWER, 35)])
 
 	def test_capped_and_floored(self):
-		self.assertEqual(receive(run(78), 5), [(Variables.ADDR_POWER, 80)])
-		self.assertEqual(receive(run(3), -5), [(Variables.ADDR_POWER, 0)])
+		self.assertEqual(receive(run(78), 5), [(addresses.ADDR_POWER, 80)])
+		self.assertEqual(receive(run(3), -5), [(addresses.ADDR_POWER, 0)])
 		self.assertEqual(receive(run(80), 5), [])
 		self.assertEqual(receive(run(0), -5), [])
 
@@ -54,7 +54,7 @@ class TestReceive(unittest.TestCase):
 
 class TestClientRingLink(unittest.IsolatedAsyncioTestCase):
 	def context(self, *items):
-		from ..Client import TouhouContext
+		from ..client.context import TouhouContext
 		ctx = TouhouContext()
 		ctx.patch_practice_lives = lambda controller, lives: None  # tested on its own (49)
 		ctx.patch_practice_power = lambda controller, power: None  # tested on its own (80)
@@ -99,7 +99,7 @@ class TestClientRingLink(unittest.IsolatedAsyncioTestCase):
 		self.assertEqual(ctx.bounced, [])
 
 	async def test_own_traps_not_sent(self):
-		from .. import traps
+		from ..client import traps
 		ctx = self.context("-50% Power")
 		with mock.patch.object(traps, "ENTER_DELAY", 0):
 			memory = await self.poll(ctx, 40)  # the trap writes 20
@@ -112,7 +112,7 @@ class TestClientRingLink(unittest.IsolatedAsyncioTestCase):
 		self.bounce(ctx, 3)
 		self.bounce(ctx, 2)
 		memory = await self.poll(ctx, 40)
-		self.assertEqual(memory.writes, [(BASE + Variables.ADDR_POWER, (45).to_bytes(4, "little"))])
+		self.assertEqual(memory.writes, [(BASE + addresses.ADDR_POWER, (45).to_bytes(4, "little"))])
 		await self.poll(ctx, 45, memory)
 		self.assertEqual(ctx.bounced, [])
 
@@ -126,7 +126,7 @@ class TestClientRingLink(unittest.IsolatedAsyncioTestCase):
 		ctx = self.context()
 		self.bounce(ctx, 3)
 		menu = memory_with(40)
-		menu.set(BASE + Variables.ADDR_ENEMY_MANAGER, bytes(4))
+		menu.set(BASE + addresses.ADDR_ENEMY_MANAGER, bytes(4))
 		await ctx.poll(menu, None, 0)
 		self.assertEqual(menu.writes, [])
 		memory = await self.poll(ctx, 40)
@@ -140,7 +140,7 @@ class TestClientRingLink(unittest.IsolatedAsyncioTestCase):
 		self.assertIn("RingLink", ctx.tags)
 
 	async def test_toggle(self):
-		from ..Client import TouhouClientProcessor, TouhouContext
+		from ..client.context import TouhouClientProcessor, TouhouContext
 		processor = TouhouClientProcessor(TouhouContext())
 		self.assertFalse(processor._cmd_ringlink("maybe"))
 		processor._cmd_ringlink("on")

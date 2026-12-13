@@ -3,7 +3,7 @@ Code-byte patches guarded by the expected original bytes. Pure: takes any read_b
 """
 from contextlib import nullcontext
 
-from . import Variables
+from . import addresses
 
 
 class PatchMismatch(Exception):
@@ -13,31 +13,31 @@ class PatchMismatch(Exception):
 # What each patch site holds once this client has patched it, so /selftest can tell its own work from another
 # program's (vpatch, thprac, a different build).
 PATCHED = {
-	"ADDR_PRACTICE_STARTING_LIVES": lambda code: code in {Variables.PRACTICE_STARTING_LIVES_CODE(v) for v in range(256)},
-	"ADDR_NORMAL_CONTINUE_LIVES": lambda code: code in {Variables.NORMAL_CONTINUE_LIVES_CODE(v) for v in range(256)},
-	"ADDR_PRACTICE_STARTING_POWER": lambda code: code in {Variables.PRACTICE_STARTING_POWER_CODE(v) for v in range(256)},
-	"ADDR_SOUND_HACK_1": lambda code: code == Variables.SOUND_HOOK,
-	"ADDR_SOUND_HACK_2": lambda code: code == Variables.SOUND_CAVE,
+	"ADDR_PRACTICE_STARTING_LIVES": lambda code: code in {addresses.PRACTICE_STARTING_LIVES_CODE(v) for v in range(256)},
+	"ADDR_NORMAL_CONTINUE_LIVES": lambda code: code in {addresses.NORMAL_CONTINUE_LIVES_CODE(v) for v in range(256)},
+	"ADDR_PRACTICE_STARTING_POWER": lambda code: code in {addresses.PRACTICE_STARTING_POWER_CODE(v) for v in range(256)},
+	"ADDR_SOUND_HACK_1": lambda code: code == addresses.SOUND_HOOK,
+	"ADDR_SOUND_HACK_2": lambda code: code == addresses.SOUND_CAVE,
 }
 
 
 def frozen(reader_writer):
-	"""The game's threads suspended (gameController.suspended), so it never runs half-written code: batch 44 #12 crashed
+	"""The game's threads suspended (game.memory's suspended), so it never runs half-written code: batch 44 #12 crashed
 	on a torn 5-byte hook write. Readers without it (test fakes) get nullcontext."""
 	return getattr(reader_writer, "suspended", nullcontext)()
 
 
 def build_name(sha256: str):
-	"""th11.exe's build from its SHA-256 (Variables.KNOWN_BUILDS), or None for a build nobody has checked."""
-	return Variables.KNOWN_BUILDS.get(sha256.lower())
+	"""th11.exe's build from its SHA-256 (addresses.KNOWN_BUILDS), or None for a build nobody has checked."""
+	return addresses.KNOWN_BUILDS.get(sha256.lower())
 
 
 def selftest(reader):
 	"""-> one line per code site the client patches: original, patched by this client, or changed by something else.
 	A changed site means that patch would refuse to apply (PatchMismatch), so its feature stays off."""
 	lines = []
-	for name, original in Variables.EXPECTED_BYTES.items():
-		address = reader.base_address + getattr(Variables, name)
+	for name, original in addresses.EXPECTED_BYTES.items():
+		address = reader.base_address + getattr(addresses, name)
 		try:
 			current = reader.read_bytes(address, len(original))
 		except Exception as e:

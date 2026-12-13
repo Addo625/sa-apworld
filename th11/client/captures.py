@@ -1,9 +1,10 @@
 """
 Spell captures: the live save's per-card capture counts -> capture checks (21's slots). Pure, no memory access.
 """
-from .Options import Mode
-from .scoredat import CLEAR_SIZE
-from .Variables import CAPTURE_CAPS, SHOT_TO_CHARACTER, SHOT_TYPE_LIST, SPELL_CARD_SIZE, SPELL_CLEAR_OFFSET
+from ..Options import Mode
+from ..game.scoredat import CLEAR_SIZE
+from ..data import CAPTURE_CAPS, SHOT_TO_CHARACTER, SHOT_TYPE_LIST
+from ..game.addresses import SPELL_CARD_SIZE, SPELL_CLEAR_OFFSET
 
 
 def count_address(table, shot, card):
