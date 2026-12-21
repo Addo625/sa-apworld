@@ -25,7 +25,7 @@ trap 'restore; pause_at_end' EXIT
 rm .ap/worlds/th11
 cp dist/th11.apworld .ap/custom_worlds/
 # Its own players dir, so only this YAML is generated.
-cp examples/th11.yaml "$tmp/"
+cp examples/template.yaml "$tmp/"
 touch "$tmp/marker"
 
 cd .ap

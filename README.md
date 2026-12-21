@@ -11,7 +11,7 @@ Needs Archipelago 0.6.7 or later.
 **Back up your `score.dat` first** if you care about your scores and Practice stage access.
 
 1. Put `th11.apworld` in Archipelago's `custom_worlds` folder.
-2. Generate with a YAML like [`examples/th11.yaml`](examples/th11.yaml).
+2. Generate with a YAML: start from [`examples/template.yaml`](examples/template.yaml), or pick one of the other [examples](examples/) (Normal mode, shot types, the Extra stage, traps, key locks).
 3. Open the **Touhou SA Client** from the Archipelago launcher and connect to the server.
 4. Start the game, or type `/launch` (if it can't find `th11.exe`, it asks where it is).
 
@@ -55,7 +55,7 @@ Also, depending on options:
 
 ## Options
 
-All options and their defaults are in [`examples/th11.yaml`](examples/th11.yaml). The main ones:
+Every option is explained in [`examples/template.yaml`](examples/template.yaml). The main ones:
 
 | Option | What it does |
 |---|---|

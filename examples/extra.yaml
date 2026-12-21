@@ -1,0 +1,17 @@
+# Practice with the Extra stage on its own item, non-progressive stage items; the goal adds Koishi with both characters.
+# Options not listed are at their defaults; template.yaml explains each one.
+
+name: Player{number}
+game: Touhou Chireiden ~ Subterranean Animism
+description: Extra stage apart, Koishi with both characters.
+
+Touhou Chireiden ~ Subterranean Animism:
+  mode: practice
+  progressive_stage: 'false'
+  stage_unlock: by_character
+  extra_stage: apart
+  number_life_extra: 4
+  power_extra: 4
+  utsuho_endings: both_characters
+  koishi_endings: both_characters
+  accessibility: minimal

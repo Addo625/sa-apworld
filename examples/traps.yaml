@@ -1,0 +1,21 @@
+# Every filler item is a trap, all seven kinds, with DeathLink on.
+# Options not listed are at their defaults; template.yaml explains each one.
+
+name: Player{number}
+game: Touhou Chireiden ~ Subterranean Animism
+description: Traps 100, all trap kinds, DeathLink.
+
+Touhou Chireiden ~ Subterranean Animism:
+  mode: practice
+  traps: 100
+  power_trap: 10
+  life_trap: 10
+  no_focus_trap: 10
+  reverse_movement_trap: 10
+  aya_speed_trap: 10
+  freeze_trap: 10
+  power_drain_trap: 10
+  trap_duration: 30
+  death_link: 'true'
+  death_link_amnesty: 2
+  min_lives: 2

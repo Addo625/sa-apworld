@@ -1,11 +1,13 @@
 # Touhou 11 (Subterranean Animism) Archipelago player settings.
-# Every option below is at its default. Change values and keep the indentation.
+# Every option, with a comment on what it does. The gates are set to a gentle ramp (lives by stage 3, Hard
+# then Normal); everything else is at its default. Change values and keep the indentation.
+# The other files in this folder each show one way to play; options they don't list keep their defaults.
 # Choices: write the value name (e.g. mode: normal_static). Ranges: a number in the stated range.
 # Toggles: 'true' or 'false'.
 
 name: Player{number}           # Your slot name. {number} becomes your player number.
 game: Touhou Chireiden ~ Subterranean Animism
-description: Every option at its default.
+description: Every option, gentle gates.
 
 Touhou Chireiden ~ Subterranean Animism:
   # ---------------------------------------------------------------- Mode and stage unlocks
@@ -74,8 +76,6 @@ Touhou Chireiden ~ Subterranean Animism:
 
   # ---------------------------------------------------------------- Traps
   traps: 0                      # 0-100: % of filler items replaced by traps. The weights below pick which trap.
-  trap_duration: 20
-  
   power_trap: 20                # -50% Power: halves your power.
   life_trap: 0                  # -1 Life: removes a life (never a game over).
   no_focus_trap: 20             # No Focus: focusing doesn't slow you, for trap_duration seconds.
