@@ -1,99 +1,106 @@
-# Touhou 11 ~ Subterranean Animism Apworld
+# Touhou 11 ~ Subterranean Animism for Archipelago
 
-This is an implementation of Touhou 11 (v1.00a `th11.exe`) for [Archipelago](https://github.com/ArchipelagoMW/Archipelago).<br />
+An [Archipelago](https://github.com/ArchipelagoMW/Archipelago) world and client for Touhou 11 (v1.00a `th11.exe`). Logic and main ideas are ported from Nepley's randomizers for Touhou 6, 7 and 8.
 
-Logic and main ideas ported from Nepley's Randomizers for Touhou 6,7 and 8
+You start with one shot type, no resources and only Lunatic. You play stage by stage in Practice mode; items unlock stages and make them easier to clear. The goal is to beat Utsuho (Stage 6), and optionally Koishi (Extra).
 
-## How does this randomizer work ?
-At the start, you have only one shot type, zero resources and only the Lunatic difficulty.<br />
-You play stage by stage in Practice Mode and unlock the stages progressively. Each item makes the stages easier to clear.<br />
-In Practice mode, runs started from **Start** (the normal game) also count, for every stage open to your shot type, but a continue voids the rest of that stage's checks until you clear it without one.<br />
-**Goal:** clear Stage 6 (Utsuho) once, with both characters, or with N shot types, plus optionally the Extra stage (Koishi) once or with both characters (see **Utsuho Endings** and **Koishi Endings**).
+## Getting started
 
-## Locations
-For each character (Reimu, Marisa), or each shot type with **Shot Type Check**, in stages 1 to 6:
-* Midboss Defeated (Stage 4 instead: Cat Orin's First and Second Appearance, each survived until she leaves)
-* Boss Defeated
-* Stage Cleared
+Needs Archipelago 0.6.7 or later.
 
-With **Difficulty Check**, midboss and boss checks exist once per difficulty (`[Hard][Reimu] Yamame Defeated`).
+**Back up your `score.dat` first** if you care about your scores and Practice stage access.
 
-With **Extra Stage**: `Sanae - Midboss`, `Koishi Defeated` and `Stage Extra Clear` per character or shot type (no difficulty checks).
+1. Put `th11.apworld` in Archipelago's `custom_worlds` folder.
+2. Generate with a YAML like [`examples/th11.yaml`](examples/th11.yaml).
+3. Open the **Touhou SA Client** from the Archipelago launcher and connect to the server.
+4. Start the game, or type `/launch` (if it can't find `th11.exe`, it asks where it is).
 
-With **Spell Card Keys** (on by default): `Stage N - Capture k` for the k-th different spell you capture in stage N, per character (or shot type, or shared). The same spell on another difficulty counts once. The check is sent as soon as the card ends captured. A spell counts once per character in a seed: with **Capture Slots** per_character, a character's three shots share one set of capture checks (use **Shot Type Check** for a set per shot). Captures made before the seed don't matter.
+**Set the volume (Option screen) before connecting.** While connected, the client keeps the menu cursor off locked difficulties, and the Option screen looks like the difficulty select to it, so the cursor jumps off the BGM row.
 
-**Key locks** (Practice mode): Spell Card Keys open stages. `key_lock_final` (default 6) closes Stage 6 and Extra until you hold that many keys (or, with `key_lock_final_target`, only the goal or only Extra); `key_lock_toll` optionally closes an earlier stage too (`key_lock_toll_stage`, 3-5). A locked stage needs its Next Stage *and* the keys, and stays out of the Practice menu until then. Keys are held, never spent. Logic places `key_lock_slack` (default 2) extra keys before each lock, so a few missed captures never leave you stuck. `spell_card_keys_in_pool` (default 12) is how many keys exist; `spell_card_keys_local` keeps them in your own game. The tracker shows one key row under the goal: keys held, and what each lock opens at.
+The client finds the game by its process name, so it also works under the thcrap English patch. When it attaches it names your `th11.exe` build. If something doesn't work (a Steam copy, or vpatch/thprac loaded), run `/selftest`: it checks every place in the game's code the client patches.
 
-## Items
-* Shot Types (Reimu A/B/C, Marisa A/B/C)
-* Next Stage (Practice Mode): global, per character or per shot type; `Stage 2` .. `Stage 6` without Progressive Stage Unlock
-* Extra Stage (with **Extra Stage** apart, or linear without Progressive Stage Unlock), grouped like Next Stage: with global unlocks the item is `Extra Stage`, per character `[Reimu] Extra Stage`, per shot type `[Reimu A] Extra Stage`.
-* +0.50 Power: every Practice run starts with 0.50 power per pack received (at most 4.00), on every stage
-* +1 Life: every Practice run starts with one spare life per item received (plus **Min Lives**)
-* Spell Card Key (with **Spell Card Keys**): opens the key locks
-* Lower Difficulty
+## How it works
 
-**Filler**: +0.05 Power
+- **Practice mode:** each stage opens with a Next Stage item. Runs started from **Start** also count, for every stage open to your shot type, but a continue voids the rest of that stage's checks until you clear it without one.
+- **Normal mode:** full runs from Stage 1, with no Next Stage items. Continues are unlimited, and a continue gives back the lives you got from items.
+- **Gates:** logic expects some lives, power and an easier difficulty before the later stages. A gate is a promise about where items are placed, not a lock: you can play a stage before you meet it.
+- **Spell Card Keys** (on by default): capturing spells sends checks, and the keys you receive open the key locks on the last stages.
+
+### Locations
+
+For each character (or each shot type, with Shot Type Check), in stages 1 to 6:
+- Midboss Defeated (Stage 4: Orin's first and second appearance, each survived until she leaves)
+- Boss Defeated
+- Stage Cleared
+
+Also, depending on options:
+- **Difficulty Check:** midboss and boss checks once per difficulty, e.g. `[Hard][Reimu] Yamame Defeated`.
+- **Extra Stage:** `Sanae - Midboss`, `Koishi Defeated` and `Stage Extra Clear`.
+- **Spell Card Keys:** `Stage N - Capture k`, sent when you capture your k-th different spell in stage N. The same spell on another difficulty counts once, and captures from before the seed don't count.
+
+### Items
+
+| Item | Effect |
+|---|---|
+| Reimu A/B/C, Marisa A/B/C | Unlock a shot type |
+| Next Stage (or `Stage 2` .. `Stage 6`) | Opens the next stage in Practice |
+| Extra Stage | Opens the Extra stage |
+| +0.50 Power | Every Practice run starts with 0.50 more power (at most 4.00) |
+| +1 Life | Every Practice run starts with one more spare life |
+| Lower Difficulty | Unlocks the next easier difficulty |
+| Spell Card Key | Counts toward the key locks |
+| +0.05 Power | Filler |
+
+**Traps** (off by default) replace some filler: -50% Power, -1 Life (never a game over), No Focus, Reverse Movement, Aya Speed, Freeze and Power Drain.
 
 ## Options
-**Mode:** practice (stage by stage in Practice Mode), normal_dynamic or normal_static. Normal mode is a full run from Stage 1: there are no Next Stage items (an apart Extra keeps its Extra Stage item), and the gates are lives, power, difficulty and shot type. With difficulty_check, normal_dynamic acts as normal_static. normal_dynamic keeps each run at the lowest difficulty your Lower Difficulty items open (never Easy). In Normal mode a continue is meant to restore one life per `+1 Life` received (up to 8); that needs the continue-lives code site (ticket 34) and does nothing until then.
 
-**Stage Unlock:** Stage unlocks are global, per character, or per shot type. Per shot type needs Shot Type Check or Difficulty Check; otherwise it acts as per character.
+All options and their defaults are in [`examples/th11.yaml`](examples/th11.yaml). The main ones:
 
-**Progressive Stage Unlock:** On, `Next Stage` items unlock stages in order. Off, each stage has its own item; logic still expects the earlier stages' items, and gates are lowered more to keep seeds fillable.
+| Option | What it does |
+|---|---|
+| `mode` | `practice` (default), `normal_dynamic` (runs at the lowest difficulty you have, never Easy) or `normal_static` (you pick the difficulty) |
+| `stage_unlock` | Stage items are global, per character or per shot type |
+| `progressive_stage` | On: Next Stage items open stages in order. Off: each stage has its own item |
+| `shot_type` | Each shot type has its own checks |
+| `difficulty_check` | Midboss and boss checks per difficulty; `check_multiple_difficulty` also sends the easier ones you have |
+| `exclude_lunatic` | Start on Hard instead of Lunatic |
+| lives / power / difficulty for stages 3-4, 5-6 and Extra | What logic expects before those stages; earlier stages ramp up to it. `a_little_bit_of_luck` rounds the difficulty in your favor |
+| `extra_stage` | `exclude`, `linear` (a 7th stage) or `apart` (its own item, logic expects it after Stage 6) |
+| `utsuho_endings` | Goal: Stage 6 cleared once, with both characters, or with `utsuho_shots` shot types |
+| `koishi_endings` | Also need Extra cleared: none, once or with both characters |
+| `spell_card_keys`, `captures_per_stage`, `capture_slots` | Capture checks: how many per stage, per character or shared |
+| `key_lock_final`, `key_lock_toll`, `key_lock_slack` | Keys needed for Stage 6 (or the goal, or Extra) and optionally an earlier stage; `key_lock_slack` spare keys are placed before each lock |
+| `traps`, trap weights, `trap_duration` | Percentage of filler that is traps, how often each one shows up, and how long they last |
+| `death_link`, `death_link_trigger`, `death_link_amnesty` | Share deaths: on every life lost or only on a game over, forgiving some first |
+| `ring_link` | Share power gained and lost with other RingLink players (0.05 power is one ring) |
+| `min_lives`, `limit_lives` | Spare lives every Practice run starts with, and the most lives items can give you |
 
-**Shot Type Check:** Each shot type has its own checks instead of each character.
+## Client
 
-**Difficulty Check:** Midboss and boss checks are separate per difficulty; a difficulty's checks need its Lower Difficulty items.
+### Commands
 
-**Multiple Difficulty Check:** With Difficulty Check, beating a boss also sends its checks on the lower difficulties you have unlocked.
-
-**Exclude Lunatic:** You can exclude the Lunatic difficulty and therefore start on Hard.
-
-**Resources:** You can set the lives, power packs and difficulty expected for stages 3/4 (Yuugi, Satori) and stages 5/6 (Orin, Utsuho). The requirement ramps up stage by stage: stages 1-6 expect 0, 0, mid/2, mid, (mid+end)/2, end, each rounded down, and a difficulty counts as the Lower Difficulty items it needs. **A Little Bit of Luck** rounds the difficulty's halves up instead, so Stages 3 and 5 expect the easier difficulty when they fall between two (lives, power and keys are unchanged). A gate is a promise about item placement, not a lock: logic expects you to have it before playing the stage, so it may sit anywhere earlier. If a gate can't fit in the locations open before its stage, it is lowered and generation logs a warning naming the stage.
-
-**Extra Stage:** exclude, linear (a 7th stage: one more Next Stage, or an Extra Stage item after Stage 6 without Progressive Stage Unlock) or apart (its own Extra Stage item; logic still expects Stage 6 first). Lives and power packs expected for Koishi are set separately.
-
-**Utsuho Endings:** once (either character), both characters, or shot types: Stage 6 cleared with **Utsuho Shots** (1–6) different shot types (turns Shot Type Check on).
-
-**Koishi Endings:** none, once, or both characters; the goal then needs these Extra clears as well as Utsuho's (turns the Extra stage on, linear, if it's excluded).
-
-**Death Link:** Not implemented yet; the option does nothing.
-
-## How to use
-
-**Back up your score.dat if you care about your scores and practice stage access.**
-
-1. Put `th11.apworld` in Archipelago's `custom_worlds` folder and generate with a YAML like [`examples/th11.yaml`](examples/th11.yaml).
-2. Launch the game.
-3. Launch the Touhou SA client found in the Archipelago launcher.
-4. Connect the client to the server.
-
-On attach the client names your `th11.exe` build. The addresses come from v1.00a (original), which every copy from the usual zip and thcrap's "v1.00a (original)" match. `/selftest` checks each code site the client patches, for example on a Steam copy or with vpatch/thprac loaded.
-
-The client shows only items you send or receive; `/messages all` adds every other player's finds (Archipelago sends the whole multiworld's), `/messages mine` hides them again.
-
-**Set the volume (Option screen) before connecting the client.** While connected, the client keeps the menu cursor off locked difficulties, and the Option screen looks like the difficulty select to it, so the cursor jumps off the BGM row.
+| Command | What it does |
+|---|---|
+| `/launch` | Start the game |
+| `/tracker` | Show the tracker (also in the Tracker tab) |
+| `/messages mine\|all` | Show only your items (default) or everyone's |
+| `/itemsound on\|off` | Play a sound when an item arrives (on by default) |
+| `/deathlink on\|off` | Turn DeathLink on or off |
+| `/deathlink_trigger life\|game_over` | When your death is sent |
+| `/deathlink_amnesty 0-10` | Deaths forgiven before one is sent |
+| `/ringlink on\|off` | Turn RingLink on or off |
+| `/limits 0-9` | The most lives items can give you |
+| `/selftest` | Check your `th11.exe` build and the code the client patches |
 
 ### Tracker
-The client's **Tracker** tab (or `/tracker`) shows, for each character you have (each shot type with **Shot Type Check** or per-shot stage unlocks), every stage as:
-- **OPEN**: in logic, the stage is unlocked and you have everything its gate expects;
-- **PLAYABLE**: the game lets you play it, but logic expects more first (e.g. `+0.50 Power 0/2, Hard: Lower Difficulty 0/1`);
+
+The **Tracker** tab (or `/tracker`) lists every stage for each character you have (each shot type with Shot Type Check or per-shot stage unlocks):
+- **OPEN**: unlocked, and you have everything logic expects;
+- **PLAYABLE**: you can play it, but logic expects more first (e.g. `+0.50 Power 0/2, Hard: Lower Difficulty 0/1`);
 - **LOCKED**: it still needs its stage item (`Next Stage 1/2`, `Stage 3`, `Extra Stage`).
 
-Each line also counts the boss checks left on that stage and the capture checks sent (`captures 1/2`); each block says how many spells you've captured in this seed, since a capture check needs a spell not captured yet. The top shows the goal's progress and your `+1 Life`, power and Lower Difficulty counts.
-
-### Stutters
-TH11 drops a frame now and then by itself on modern Windows: about two 30 ms frames a minute were measured with the client closed, and the same with it connected and receiving items. The client reads the game from outside, so its polling costs the game nothing. Its few short freezes, which last a quarter of a millisecond while it patches code, never lined up with a dropped frame. If the drops bother you, try the usual fixes for the game itself: vpatch, or "Disable fullscreen optimizations" in `th11.exe`'s Properties → Compatibility.
-
-To measure on your PC, the `dev` branch's client has `/perf` and `tools/frametimes.py` (see [Development](#development)).
-
-## Linux / macOS (Wine) Notes
-
-The Windows version of Archipelago must be installed in the same Wine prefix as Touhou.
-
-* The client attaches to the game by process name (`th11.exe`), so it also finds the game when it runs under the thcrap English patch.
-* If the client window doesn't render under Wine, start it with `--nogui`.
+Each line also shows the boss checks left and the capture checks sent. The top shows the goal's progress, your keys, and your +1 Life, power and Lower Difficulty counts.
 
 ## Development
 
