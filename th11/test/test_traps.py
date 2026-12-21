@@ -1,11 +1,10 @@
-import struct
 import unittest
 from unittest import mock
 
 from .. import TRAP_OPTIONS
 from ..game import addresses
 from .. import test as bases
-from ..game.probe import float_candidates, read_entry, write_int
+from ..game.entries import read_entry, write_int
 from ..game.state import GameState
 from ..client.traps import DRAIN_SECONDS, ENTER_DELAY, SPEED_ENTRIES, TIMED, TrapState, tick
 from .test_client import BASE, FakeMemory
@@ -153,12 +152,6 @@ class TestTrapQueue(unittest.TestCase):
 		self.assertEqual(tick(traps, T0 + 2, run(), None), ([], None))  # entered: waits ENTER_DELAY
 		self.assertEqual(tick(traps, T0 + 2 + ENTER_DELAY, run(lives=3), None), ([(addresses.ADDR_LIVES, 2)], None))
 		self.assertEqual(traps.queue, [])
-
-
-class TestFloatCandidates(unittest.TestCase):
-	def test_finds_speed_like_floats(self):
-		data = struct.pack("<5f", 0.0, 4.5, 1e9, -2.0, 0.01) + b"\x01"
-		self.assertEqual(float_candidates(data), [(4, 4.5), (12, -2.0)])
 
 
 def pool_names(test):

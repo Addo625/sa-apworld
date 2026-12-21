@@ -8,7 +8,6 @@ from pathlib import Path
 from .. import data
 from ..game import addresses
 from ..game.patching import PatchMismatch, safe_patch
-from ..game.probe import format_probe, memsearch, parse_address, parse_pattern, ptrscan
 
 BASE = 0x400000
 CAPTURE_ENTRIES = ["ADDR_SPELL_CARDS"]
@@ -36,43 +35,14 @@ class FakeMemory:
 		self.set(address, data)
 
 
-class TestProbe(unittest.TestCase):
-	def test_probe_formats_all_entries(self):
-		memory = FakeMemory()
-		memory.set(BASE + 0x10, (3).to_bytes(4, "little"))
-		memory.set(BASE + 0x20, (0x500000).to_bytes(4, "little"))
-		memory.set(0x500008, (-1).to_bytes(4, "little", signed=True))
-		table = {"ADDR_LIVES": 0x10, "ADDR_MENU": [0x20, 0x8], "ADDR_TODO": None}
-		self.assertEqual(format_probe(memory, table).splitlines(), [
-			"ADDR_LIVES = 3 (addr 0x00400010)",
-			"ADDR_MENU = -1 (addr 0x00500008)",
-			"ADDR_TODO = <unsourced>",
-		])
-
-	def test_probe_survives_read_error(self):
-		memory = FakeMemory()
-		memory.set(BASE + 0x10, (7).to_bytes(4, "little"))
-		table = {"ADDR_BAD_PTR": [0x30, 0x4], "ADDR_BAD": 0x40, "ADDR_LIVES": 0x10}
-		self.assertEqual(format_probe(memory, table).splitlines(), [
-			"ADDR_BAD_PTR = <unreadable>",
-			"ADDR_BAD = <unreadable>",
-			"ADDR_LIVES = 7 (addr 0x00400010)",
-		])
-
-	def test_probe_table_covers_every_address(self):
-		self.assertIn("ADDR_LIVES", addresses.PROBE_TABLE)
-		self.assertEqual(set(addresses.PROBE_TABLE), {name for name in vars(addresses) if name.startswith("ADDR_")})
+class TestAddressTable(unittest.TestCase):
+	def test_address_table_covers_every_address(self):
+		self.assertIn("ADDR_LIVES", addresses.ADDRESS_TABLE)
+		self.assertEqual(set(addresses.ADDRESS_TABLE), {name for name in vars(addresses) if name.startswith("ADDR_")})
 
 	def test_capture_entries_present(self):
 		for name in CAPTURE_ENTRIES:
-			self.assertIn(name, addresses.PROBE_TABLE)
-
-	def test_probe_lists_capture_entries(self):
-		memory = FakeMemory()
-		memory.set(BASE + 0xA8EBC, (0x14AF998).to_bytes(4, "little"))
-		memory.set(0x14AF998 + 0x66C, (5).to_bytes(4, "little"))
-		lines = format_probe(memory, addresses.PROBE_TABLE).splitlines()
-		self.assertIn("ADDR_SPELL_CARDS = 5 (addr 0x014B0004)", lines)
+			self.assertIn(name, addresses.ADDRESS_TABLE)
 
 
 class TestSelftest(unittest.TestCase):
@@ -95,40 +65,6 @@ class TestSelftest(unittest.TestCase):
 		self.assertIn("already patched by this client", lines["ADDR_PRACTICE_STARTING_LIVES"])
 		self.assertIn("CHANGED by something else", lines["ADDR_SOUND_HACK_1"])
 		self.assertIn("found 90 90 90 90 90", lines["ADDR_SOUND_HACK_1"])
-
-
-class TestMemsearch(unittest.TestCase):
-	def test_memsearch_finds_pattern(self):
-		memory = FakeMemory()
-		memory.set(0x0F00, bytes(0x2100))
-		memory.set(0x0FFE, b"CRxy")  # spans the 0x1000 page boundary
-		memory.set(0x1FFE, b"CRzw")  # spans the boundary between the two regions
-		memory.set(0x2800, b"CRCR")
-		regions = [(0x2000, 0x1000), (0x1000, 0x1000), (0x0F00, 0x100)]
-		self.assertEqual(memsearch(memory, regions, b"CR", block=0x1000), [0x0FFE, 0x1FFE, 0x2800, 0x2802])
-		self.assertEqual(memsearch(memory, regions, b"Rxy", block=0x10), [0x0FFF])
-
-	def test_memsearch_skips_unreadable(self):
-		memory = FakeMemory()
-		memory.set(0x3000, b"..CR..")
-		self.assertEqual(memsearch(memory, [(0x1000, 0x100), (0x3000, 6)], b"CR"), [0x3002])
-
-	def test_memsearch_caps_results(self):
-		memory = FakeMemory()
-		memory.set(0x1000, b"\xAA" * 200)
-		self.assertEqual(memsearch(memory, [(0x1000, 200)], b"\xAA\xAA", cap=50), list(range(0x1000, 0x1000 + 50)))
-
-	def test_ptrscan_finds_static_pointer(self):
-		memory = FakeMemory()
-		memory.set(0x4A2000, bytes(0x40))
-		memory.set(0x4A2010, (0x03821BB8).to_bytes(4, "little"))  # save struct, table at + 0x5A4
-		memory.set(0x4A2020, (0x0382215C).to_bytes(4, "little"))  # the target itself
-		memory.set(0x4A2030, (0x0382315C).to_bytes(4, "little"))  # past the target
-		memory.set(0x4A2008, (0x03820000).to_bytes(4, "little"))  # before the window
-		self.assertEqual(ptrscan(memory, 0x4A2000, 0x4A2040, 0x0382215C),
-			[(0x4A2010, 0x03821BB8), (0x4A2020, 0x0382215C)])
-		with self.assertRaises(KeyError):  # unreadable tail: an error, not "no pointers"
-			ptrscan(memory, 0x4A2000, 0x4A2080, 0x0382215C)
 
 
 class TestPatchSites(unittest.TestCase):
@@ -226,7 +162,7 @@ class TestPatchSites(unittest.TestCase):
 
 	def test_patch_sites_have_expected_bytes(self):
 		for name, expected in addresses.EXPECTED_BYTES.items():
-			self.assertIn(name, addresses.PROBE_TABLE)
+			self.assertIn(name, addresses.ADDRESS_TABLE)
 			if getattr(addresses, name) is not None:
 				self.assertTrue(expected, f"{name} has an address but no EXPECTED_BYTES")
 
@@ -493,7 +429,7 @@ class TestClientLoop(unittest.IsolatedAsyncioTestCase):
 		memory.set(BASE + addresses.ADDR_LIVES, (2).to_bytes(4, "little"))
 		await self.context("+1 Life", sound=True).poll(memory, None, 0)  # a restarted client, same game: the cave stays
 		self.assertEqual(memory.writes, [lives, extend])
-		with mock.patch.multiple(addresses, ADDR_CUSTOM_SOUND_ID=None), mock.patch.dict(addresses.PROBE_TABLE, {"ADDR_CUSTOM_SOUND_ID": None}):
+		with mock.patch.multiple(addresses, ADDR_CUSTOM_SOUND_ID=None), mock.patch.dict(addresses.ADDRESS_TABLE, {"ADDR_CUSTOM_SOUND_ID": None}):
 			memory = game_memory(lives=2)
 			with self.assertLogs("Client", "INFO") as logs:
 				await self.context("+1 Life", sound=True).poll(memory, None, 0)
@@ -800,7 +736,7 @@ class TestClientLoop(unittest.IsolatedAsyncioTestCase):
 
 class TestClientIsolation(unittest.TestCase):
 	def test_client_modules_import_without_pymem(self):
-		logic = ["data", "game.addresses", "game.probe", "game.patching", "game.state", "client.detect", "client.guard",
+		logic = ["data", "game.addresses", "game.entries", "game.patching", "game.state", "client.detect", "client.guard",
 			"client.receive", "client.traps", "client.deathlink", "client.context"]  # the context attaches lazily through game.memory
 		package = __package__.rsplit(".", 1)[0]
 		saved = {name: sys.modules.get(name) for name in ["pymem", "kivy"] + [f"{package}.{m}" for m in logic]}
@@ -821,33 +757,16 @@ class TestClientIsolation(unittest.TestCase):
 						setattr(sys.modules[parent], attribute, module)
 
 
-class TestParsePattern(unittest.TestCase):
-	def test_parse_pattern_hex_spaces_and_repeats(self):
-		self.assertEqual(parse_pattern("00*4 0101 00*6"), bytes(4) + b"\x01\x01" + bytes(6))
-		self.assertEqual(parse_pattern("e9dc020000"), bytes.fromhex("e9dc020000"))
-		self.assertEqual(parse_pattern("e9 dc 02 00 00"), bytes.fromhex("e9dc020000"))
-		self.assertEqual(parse_pattern("20*8 00*2 11*16"), b" " * 8 + bytes(2) + b"\x11" * 16)
-		for bad in ("0x00", "zz", "00*x", "000"):
-			with self.assertRaises(ValueError):
-				parse_pattern(bad)
-
-	def test_scoredat_compact_round_trips(self):
-		spec = importlib.util.spec_from_file_location("scoredat_tool", Path(__file__).resolve().parents[2] / "tools" / "scoredat.py")
-		if not spec or not Path(spec.origin).exists():
-			self.skipTest("tools/ not next to the world (installed apworld)")
-		tool = importlib.util.module_from_spec(spec)
-		spec.loader.exec_module(tool)
-		for raw in (bytes(54) + b"\x01\x01", b" " * 8 + bytes(2) + b"\x11" * 16 + b"\x01" * 6, b"\xe9\xdc\x02\x00\x00"):
-			self.assertEqual(parse_pattern(tool.compact(raw)), raw)
-
-	def test_parse_address_offsets(self):
-		self.assertEqual(parse_address("029605CC"), 0x029605CC)
-		self.assertEqual(parse_address("0x029605FC-30"), 0x029605CC)
-		self.assertEqual(parse_address("029605CC+45"), 0x02960611)
-		self.assertEqual(parse_address("029605CC-5A4+68D4"), 0x029605CC - 0x5A4 + 0x68D4)
-		for bad in ("", "zz", "029605CC - 30", "+-5"):
-			with self.assertRaises(ValueError):
-				parse_address(bad)
+class TestPlayerCommands(unittest.TestCase):
+	def test_only_player_commands(self):
+		"""The released client has no probe or diagnosis commands; those are on the dev branch."""
+		if (Path(__file__).resolve().parents[1] / "dev").exists():
+			self.skipTest("dev branch: the dev commands are meant to be here")
+		from CommonClient import ClientCommandProcessor
+		from ..client.commands import TouhouClientProcessor
+		commands = lambda processor: {name[5:] for name in dir(processor) if name.startswith("_cmd_")}
+		self.assertEqual(commands(TouhouClientProcessor) - commands(ClientCommandProcessor), {"tracker", "messages",
+			"itemsound", "launch", "deathlink", "ringlink", "deathlink_trigger", "deathlink_amnesty", "limits", "selftest"})
 
 
 def freeze_log(memory):

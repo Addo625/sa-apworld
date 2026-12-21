@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 
 from ..game import addresses
-from ..game.probe import resolve, write_int
+from ..game.entries import resolve, write_int
 from ..game.state import decode_state, read_state
 from .test_client import BASE, FakeMemory
 
@@ -61,7 +61,7 @@ FIXTURES = {
 class TestProbeFixtures(unittest.TestCase):
 	def test_fixture_entries_are_in_table(self):
 		for name, (values, _) in FIXTURES.items():
-			self.assertLessEqual(set(values), set(addresses.PROBE_TABLE), name)
+			self.assertLessEqual(set(values), set(addresses.ADDRESS_TABLE), name)
 
 
 def fixture_test(values, expected):
@@ -98,7 +98,7 @@ class TestBossPresent(unittest.TestCase):
 
 
 # The writers themselves: write_entry checks its entry at run time, safe_patch guards with EXPECTED_BYTES.
-WRITERS = {"write_bytes", "write_entry", "safe_patch", "patch_value", "_cmd_poke"}  # _cmd_poke: human-typed debug write for probe requests (28)
+WRITERS = {"write_bytes", "write_entry", "safe_patch", "patch_value", "_cmd_poke"}  # _cmd_poke: the dev branch's /poke, a human-typed write for probe requests (28)
 
 
 def call_name(node):
@@ -133,7 +133,7 @@ class TestWriteAddresses(unittest.TestCase):
 		memory.set(BASE + addresses.ADDR_EXTRA_UNLOCK[0], (0x3300000).to_bytes(4, "little"))
 		memory.set(BASE + addresses.ADDR_SPELL_ID[0], (0x3400000).to_bytes(4, "little"))
 		memory.set(BASE + addresses.ADDR_PLAYER_PTR, (0x3000000).to_bytes(4, "little"))  # the loop writes it back unchanged
-		entries = [entry for entry in addresses.PROBE_TABLE.values() if entry is not None]
+		entries = [entry for entry in addresses.ADDRESS_TABLE.values() if entry is not None]
 		expected = [resolve(memory, entry) for entry in entries]
 		for entry in entries:
 			write_int(memory, entry, 0x3100000 if entry == addresses.ADDR_MENU_PTR else 0x3000000)  # keep pointers valid

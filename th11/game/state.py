@@ -5,7 +5,7 @@ from typing import NamedTuple, Optional
 
 from .. import data
 from . import addresses
-from .probe import read_entry
+from .entries import read_entry
 
 STATE_ENTRIES = [
 	"ADDR_ENEMY_MANAGER", "ADDR_IS_BOSS_PRESENT", "ADDR_MENU", "ADDR_MENU_CURSOR", "ADDR_STAGE",

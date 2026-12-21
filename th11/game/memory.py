@@ -4,9 +4,7 @@ import pymem
 import pymem.memory
 import pymem.process
 
-from . import perf
 from .addresses import GAME_NAME
-from .probe import log_write
 
 MEM_COMMIT, PAGE_NOACCESS, PAGE_GUARD = 0x1000, 0x01, 0x100
 
@@ -36,8 +34,6 @@ class gameController:
 		return self.pm.read_bytes(address, size)
 
 	def write_bytes(self, address, data: bytes):
-		log_write(address, len(data))
-		perf.mark("write")
 		self.pm.write_bytes(address, data, len(data))
 
 	@contextmanager
@@ -46,13 +42,12 @@ class gameController:
 		Writing the 5-byte sound hook while the game ran it every frame crashed it at install."""
 		import ctypes
 		ntdll, kernel32 = ctypes.windll.ntdll, ctypes.windll.kernel32
-		with perf.span("suspend"):  # the game stands still for exactly this long
-			ntdll.NtSuspendProcess(self.pm.process_handle)
-			try:
-				yield
-			finally:
-				kernel32.FlushInstructionCache(self.pm.process_handle, None, 0)
-				ntdll.NtResumeProcess(self.pm.process_handle)
+		ntdll.NtSuspendProcess(self.pm.process_handle)
+		try:
+			yield
+		finally:
+			kernel32.FlushInstructionCache(self.pm.process_handle, None, 0)
+			ntdll.NtResumeProcess(self.pm.process_handle)
 
 	def readable_regions(self) -> list:
 		"""[(start, size)] of committed, accessible pages, walked with VirtualQueryEx up to the 32-bit limit."""
