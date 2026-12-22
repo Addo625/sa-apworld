@@ -1,0 +1,16 @@
+# Normal mode: full runs from Stage 1, always on the lowest difficulty you've unlocked (never Easy).
+# Options not listed are at their defaults; template.yaml explains each one.
+
+name: Player{number}
+game: Touhou Chireiden ~ Subterranean Animism
+description: Normal mode, dynamic difficulty, with gates.
+
+Touhou Chireiden ~ Subterranean Animism:
+  mode: normal_dynamic
+  number_life_mid: 2
+  power_mid: 2
+  difficulty_mid: hard
+  number_life_end: 4
+  power_end: 4
+  difficulty_end: normal
+  progression_balancing: 50

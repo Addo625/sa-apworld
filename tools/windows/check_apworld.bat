@@ -18,7 +18,7 @@ rem AP refuses a game registered twice, so the junction must go.
 if exist .ap\worlds\th11 rmdir .ap\worlds\th11
 copy /y dist\th11.apworld .ap\custom_worlds\ >nul
 rem Its own players dir, so only this YAML is generated.
-copy /y examples\th11.yaml "%tmp_dir%\" >nul
+copy /y examples\template.yaml "%tmp_dir%\" >nul
 type nul > "%tmp_dir%\marker"
 
 cd .ap

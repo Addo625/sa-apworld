@@ -1,0 +1,15 @@
+# Normal mode on the difficulty you pick, with checks per difficulty and no Lunatic; the goal needs both characters.
+# Options not listed are at their defaults; template.yaml explains each one.
+
+name: Player{number}
+game: Touhou Chireiden ~ Subterranean Animism
+description: Normal mode, static difficulty, difficulty checks.
+
+Touhou Chireiden ~ Subterranean Animism:
+  mode: normal_static
+  difficulty_check: 'true'
+  check_multiple_difficulty: 'true'
+  exclude_lunatic: 'true'
+  number_life_end: 3
+  utsuho_endings: both_characters
+  progression_balancing: 0
