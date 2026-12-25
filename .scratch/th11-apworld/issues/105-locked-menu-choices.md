@@ -1,7 +1,7 @@
 # 105: Locked choices can't be selected in any menu (the game's own disabled list, not a snap-back)
 
-Status: blocked
-Blocked by: 106
+Status: done
+Blocked by: None
 
 ## Problem
 The guard (16/38) writes `ADDR_MENU_CURSOR` back every 0.5 s poll, so the cursor visibly lands on a locked difficulty, character or shot and snaps back. Playing Nepley's TH6 rando side by side (2026-12-25), the human found theirs feels properly locked and named this the top UX priority. It's also why the Options screen fights the cursor (48): the guard keys on `ADDR_MENU`, which turns out to be the menu depth, and the Options screen is depth 1 too.
@@ -27,7 +27,8 @@ The guard (16/38) writes `ADDR_MENU_CURSOR` back every 0.5 s poll, so the cursor
 ## Design
 1. **Data only, no code patch:** while the menu sits on difficulty, character or shot select, the client writes the locked indexes to +0xB4.. and their count to +0xF8. It keeps any entries the game added itself (Extra mode), so the result is the union of those and ours.
    - **Window:** from entering a screen until the next poll (≤ 0.5 s), the list is empty, so `guard.correct`'s snap stays as the fallback. A cursor already on a locked choice when the screen opens is moved once, as today.
-   - **Options screen (folds in 48):** tell it apart by the stack's title choice at +0x30 (106 R4 gives the values), not by depth alone.
+   - **Options screen (folds in 48):** whitelist the run starts by the stack's title choice at +0x30 (106 R4: Start 0, Extra Start 1, Practice 2; Option 6), the human's idea. Extra Start's difficulty select (one choice) is left alone too.
+   - **No hang:** the move helper (`0x459160`) loops forever when a move has nothing to land on: with every choice disabled, or with wrap off (+0xF4 = 0, the cursor clamps) and a disabled edge choice. So ours are written only while the menu wraps and one choice stays open; otherwise the snap alone guards.
 2. **Later, only if the window shows in play:** add a code cave at `0x459116`/`0x459158` that refills the list from a client-written table as the game clears it. Ticket after 106.
 
 ## DoD
@@ -50,3 +51,4 @@ The guard (16/38) writes `ADDR_MENU_CURSOR` back every 0.5 s poll, so the cursor
 
 ## Comments
 - 2026-12-25 Claude: static search done (capstone on the human's v1.00a `th11.exe`), see findings. Tooling lives in the session scratchpad, not the repo.
+- 2026-12-25 Claude: 106 confirmed skip, clearing and the title choices. Built: `guard.choices` (whitelist), `guard.disabled`, `guard.merge` (keeps the game's own entries through a memo of what we wrote; never every choice; only with wrap), `TouhouContext.guard_menu` writes the entries then the count. The README's "set the volume before connecting" note is gone. In-game check: 107 R1. The refill cave stays deferred (Design 2).

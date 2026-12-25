@@ -1,6 +1,6 @@
 # 46: Block the menu cursor on locked choices instead of snapping it back
 
-Status: ready-for-agent
+Status: superseded
 Blocked by: 38
 
 ## Problem
@@ -37,3 +37,4 @@ Blocked by: 38
     - patch that store through a cave that skips choices flagged locked in a client-written byte table (MoF `initCursorHack`), with `safe_patch` and `EXPECTED_BYTES`;
     - in-game check in the next probe batch.
   - Until then the 0.5 s snap (16/38) stays.
+- 2026-12-25 Claude: superseded by 105: the game's own disabled list does it with no code patch.

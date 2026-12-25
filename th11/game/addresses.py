@@ -24,6 +24,15 @@ ADDR_MENU_CURSOR = [ADDR_MENU_PTR, 0x24]  # source: in-game probe (Normal 1, Lun
 MENU_DIFFICULTY = 1  # source: in-game probe: difficulty select, cursor Easy 0 .. Lunatic 3
 MENU_CHARACTER = 2  # source: in-game probe: character select, cursor Reimu 0, Marisa 1; ADDR_CHARACTER follows it
 MENU_SHOT = 3  # source: in-game probe: shot select, cursor A 0 .. C 2 for ADDR_CHARACTER; ADDR_SHOT_TYPE set on confirm
+# The menu's cursor struct at +0x24 (cursor init 0x40DFC0, move helper 0x459160) also holds:
+ADDR_MENU_CHOICES = [ADDR_MENU_PTR, 0x2C]  # source: static disassembly (helper's [eax+8]); in-game probe: difficulty 4, Extra's difficulty 1, Option 5
+ADDR_MENU_TITLE_CHOICE = [ADDR_MENU_PTR, 0x30]  # source: static disassembly (cursor stack); in-game probe: the title entry that opened this screen
+MENU_TITLE_RUNS = (0, 1, 2)  # source: in-game probe: Start 0, Extra Start 1, Practice Start 2 (Option is 6, also depth 1)
+MENU_TITLE_EXTRA = 1
+ADDR_MENU_DISABLED = [ADDR_MENU_PTR, 0xB4]  # source: static disassembly (helper loop 0x4591B8); in-game probe: written indexes are skipped
+ADDR_MENU_DISABLED_COUNT = [ADDR_MENU_PTR, 0xF8]  # source: static disassembly (0x45916B); in-game probe: cleared on every screen change
+ADDR_MENU_WRAP = [ADDR_MENU_PTR, 0xF4]  # source: static disassembly: 1 wraps the cursor; 0 clamps it, and a disabled edge choice then loops forever
+MENU_DISABLED_MAX = 16  # source: static disassembly: the list's room, +0xB4 up to the wrap flag
 ADDR_GAME_FLAGS = 0x000A5758  # source: in-game probe: 0x10 in Practice play, 4 on character select, 0 in Extra and a normal run, 0x20 in title demos, 0x14 at a Practice Game Over
 ADDR_STAGE = 0x000A5728  # source: in-game probe: 1-6, Extra = 7
 ADDR_DIFFICULTY = 0x000A5720  # source: in-game probe: Easy 0 .. Lunatic 3, Extra 4; set on confirm, not on cursor move

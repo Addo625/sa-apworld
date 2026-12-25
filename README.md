@@ -15,7 +15,7 @@ Needs Archipelago 0.6.7 or later.
 3. Open the **Touhou SA Client** from the Archipelago launcher and connect to the server.
 4. Start the game, or type `/launch` (if it can't find `th11.exe`, it asks where it is).
 
-**Set the volume (Option screen) before connecting.** While connected, the client keeps the menu cursor off locked difficulties, and the Option screen looks like the difficulty select to it, so the cursor jumps off the BGM row.
+While connected, locked difficulties, characters and shot types can't be picked: the menu cursor skips them.
 
 The client finds the game by its process name, so it also works under the thcrap English patch. When it attaches it names your `th11.exe` build. If something doesn't work (a Steam copy, or vpatch/thprac loaded), run `/selftest`: it checks every place in the game's code the client patches.
 
