@@ -1,0 +1,14 @@
+# Practice with each shot type on its own: own checks, own stage unlocks; the goal is Stage 6 with 2 shot types.
+# Options not listed are at their defaults; template.yaml explains each one.
+
+name: Player{number}
+game: Touhou Chireiden ~ Subterranean Animism
+description: Shot type checks and unlocks, goal with 2 shot types.
+
+Touhou Chireiden ~ Subterranean Animism:
+  mode: practice
+  shot_type: 'true'
+  stage_unlock: by_shot_type
+  utsuho_endings: shot_types
+  utsuho_shots: 2
+  progression_balancing: 99

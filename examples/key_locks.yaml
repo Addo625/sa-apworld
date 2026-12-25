@@ -1,0 +1,18 @@
+# Practice with every capture check, shared between characters; keys stay in your world and gate Stage 4 on and the goal.
+# Options not listed are at their defaults; template.yaml explains each one.
+
+name: Player{number}
+game: Touhou Chireiden ~ Subterranean Animism
+description: Max captures, toll and goal key locks, local keys.
+
+Touhou Chireiden ~ Subterranean Animism:
+  mode: practice
+  captures_per_stage: max
+  capture_slots: shared
+  spell_card_keys_in_pool: 20
+  spell_card_keys_local: 'true'
+  key_lock_toll: 4
+  key_lock_toll_stage: stage_4
+  key_lock_final: 10
+  key_lock_final_target: goal
+  key_lock_slack: 3
