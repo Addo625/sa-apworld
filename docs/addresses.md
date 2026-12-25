@@ -22,6 +22,13 @@ ADDR_MENU_CURSOR: source: probe 06 S1/S1b (Normal 1, Lunatic 3)
 MENU_DIFFICULTY: source: probe 06 S1/S1b: difficulty select, cursor Easy 0 .. Lunatic 3
 MENU_CHARACTER: source: probe 32 R6 M1: character select, cursor Reimu 0, Marisa 1; ADDR_CHARACTER follows it
 MENU_SHOT: source: probe 32 R6 M1: shot select, cursor A 0 .. C 2 for ADDR_CHARACTER; ADDR_SHOT_TYPE set on confirm
+ADDR_MENU_CHOICES: source: static disassembly (move helper 0x459160 reads [eax+8]); probe 106 R4: difficulty 4, Extra's difficulty 1, Option 5
+ADDR_MENU_TITLE_CHOICE: source: static disassembly (cursor stack, one int per depth); probe 106 R4: the title entry that opened the screen
+MENU_TITLE_RUNS: source: probe 106 R4: Start 0, Extra Start 1, Practice Start 2; Option 6 is also depth 1
+ADDR_MENU_DISABLED: source: static disassembly (move helper loop 0x4591B8; Extra Start 0x43A0BC, Extra-mode character 0x43CC58 and shot 0x43D14C); probe 106 R1/R3: written indexes are skipped
+ADDR_MENU_DISABLED_COUNT: source: static disassembly (0x45916B, confirmed by Cheat Engine in probe 106 R1); probe 106 R2: cleared on every screen change (0x459116, 0x459158)
+ADDR_MENU_WRAP: source: static disassembly: set 1 by the title menu (0x43943C) and character select (0x43CB3A); 0 clamps the cursor, and a disabled choice at the clamped edge loops forever
+MENU_DISABLED_MAX: source: static disassembly: the list runs from +0xB4 up to the wrap flag at +0xF4
 ADDR_GAME_FLAGS: source: probe 06: 0x10 in Practice play (S3-S7, S11), 4 on character select (S2), 0 in Extra (S10); probe 32 R8: 0x20 in title demos, 0 in a normal run, 0x14 at a Practice Game Over
 ADDR_STAGE: source: probe 06 S3-S10: 1-6, Extra = 7
 ADDR_DIFFICULTY: source: probe 06 S3-S11: Easy 0 .. Lunatic 3, Extra 4; set on confirm, not on cursor move

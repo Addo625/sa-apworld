@@ -70,6 +70,7 @@ class TouhouContext(CommonContext):
 		self.all_messages = False  # /messages all: also other players' item finds (the server sends the whole team's)
 		self.sound_cave = None  # controller the sound cave is installed in
 		self.practice_ours = (None, set())  # (controller, practice entries this client unlocked in that game process)
+		self.menu_disabled = None  # guard.merge's memo: (screen, the game's own disabled entries, the list we wanted)
 		self.traps = traps.TrapState()
 		self.traps_seen = 0  # received items scanned for traps, kept across reconnects like items_applied
 		self.start_pending = False  # a Practice run started while the server's counts were on their way
@@ -261,10 +262,30 @@ class TouhouContext(CommonContext):
 		await self.detect_captures(tick.controller, tick.state, tick.lower, tick.shots, tick.received)
 
 	def guard_menu(self, tick):
-		"""Move the menu cursor off a difficulty or shot that isn't unlocked."""
-		cursor = guard.correct(tick.state, guard.unlocked_difficulties(tick.lower, self.slot_data), tick.shots)
+		"""Put the locked difficulties, characters and shots on the game's disabled list, so up/down skips them, and
+		move a cursor already on one (the game clears the list on every screen change, before this poll refills it)."""
+		state, controller = tick.state, tick.controller
+		difficulties = guard.unlocked_difficulties(tick.lower, self.slot_data)
+		cursor = guard.correct(state, difficulties, tick.shots)
 		if cursor is not None:
-			write_int(tick.controller, addresses.ADDR_MENU_CURSOR, cursor)
+			write_int(controller, addresses.ADDR_MENU_CURSOR, cursor)
+		ours = guard.disabled(state, difficulties, tick.shots)
+		count = read_entry(controller, addresses.ADDR_MENU_DISABLED_COUNT)
+		choices = read_entry(controller, addresses.ADDR_MENU_CHOICES)
+		wrap = read_entry(controller, addresses.ADDR_MENU_WRAP)
+		if ours is None or None in (count, choices, wrap) or count not in range(addresses.MENU_DISABLED_MAX + 1):
+			self.menu_disabled = None
+			return
+		try:
+			raw = controller.read_bytes(resolve(controller, addresses.ADDR_MENU_DISABLED), 4 * count)
+		except Exception:
+			return
+		listed = [int.from_bytes(raw[i:i + 4], "little", signed=True) for i in range(0, len(raw), 4)]
+		screen = (state.menu, state.title_choice, state.character)
+		wanted, self.menu_disabled = guard.merge(listed, ours, choices, wrap, screen, self.menu_disabled)
+		if wanted is not None:  # the entries first, then the count that makes the game read them
+			write_entry(controller, addresses.ADDR_MENU_DISABLED, b"".join(i.to_bytes(4, "little") for i in wanted))
+			write_int(controller, addresses.ADDR_MENU_DISABLED_COUNT, len(wanted))
 
 	def server_counts(self):
 		"""-> the server's [items applied, traps queued], or None until they arrive. The server keeps them, so a

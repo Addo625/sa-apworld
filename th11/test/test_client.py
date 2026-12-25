@@ -226,8 +226,12 @@ def game_memory(lives=2, boss=0, **fields):
 UNLOCKED = ("Reimu A - Yukari", "Lower Difficulty", "Lower Difficulty")
 
 
-def menu_memory(menu, cursor):
-	"""FakeMemory on a menu (probe 06 S1): menu object with its id and cursor, no stage."""
+MENU_CHOICES = {0: 8, 1: 4, 2: 2, 3: 3}  # the title's count is a guess; the rest are the screens' choices
+
+
+def menu_memory(menu, cursor, title_choice=0, listed=(), wrap=1):
+	"""FakeMemory on a menu (probe 06 S1, 106 R4): menu object with its depth, cursor, the title choice that opened it
+	(Start by default) and its disabled list, no stage."""
 	memory, menu_object = FakeMemory(), 0x3100000
 	memory.set(BASE + addresses.ADDR_MENU_PTR, menu_object.to_bytes(4, "little"))
 	memory.set(BASE + addresses.ADDR_ENEMY_MANAGER, bytes(4))
@@ -235,7 +239,15 @@ def menu_memory(menu, cursor):
 		memory.set(BASE + getattr(addresses, site), addresses.EXPECTED_BYTES[site])
 	memory.set(menu_object + addresses.ADDR_MENU[1], menu.to_bytes(4, "little"))
 	memory.set(menu_object + addresses.ADDR_MENU_CURSOR[1], cursor.to_bytes(4, "little"))
+	for entry, value in (("ADDR_MENU_CHOICES", MENU_CHOICES[menu]), ("ADDR_MENU_TITLE_CHOICE", title_choice),
+			("ADDR_MENU_WRAP", wrap), ("ADDR_MENU_DISABLED_COUNT", len(listed))):
+		memory.set(menu_object + getattr(addresses, entry)[1], value.to_bytes(4, "little"))
+	memory.set(menu_object + addresses.ADDR_MENU_DISABLED[1], disabled_bytes([*listed] + [0] * (16 - len(listed))))
 	return memory
+
+
+def disabled_bytes(indexes):
+	return b"".join(i.to_bytes(4, "little") for i in indexes)
 
 
 def received(*names):
@@ -677,10 +689,46 @@ class TestClientLoop(unittest.IsolatedAsyncioTestCase):
 		ctx = self.context("Reimu A - Yukari", "Lower Difficulty")  # Hard and Lunatic open
 		memory = menu_memory(menu=1, cursor=0)
 		await ctx.poll(memory, None, 0)
-		self.assertEqual(memory.writes, [(0x3100000 + addresses.ADDR_MENU_CURSOR[1], (2).to_bytes(4, "little"))])
-		memory = menu_memory(menu=1, cursor=3)
+		self.assertEqual(memory.writes[0], (0x3100000 + addresses.ADDR_MENU_CURSOR[1], (2).to_bytes(4, "little")))
+		memory = menu_memory(menu=1, cursor=3, listed=(0, 1))  # the list already written: nothing to do
 		await ctx.poll(memory, None, 0)
 		self.assertEqual(memory.writes, [])
+
+	async def test_poll_disables_locked_difficulties(self):
+		"""105: Easy and Normal go on the game's disabled list, entries first and then the count."""
+		ctx = self.context("Reimu A - Yukari", "Lower Difficulty")  # Hard and Lunatic open
+		memory = menu_memory(menu=1, cursor=3)
+		await ctx.poll(memory, None, 0)
+		self.assertEqual(memory.writes, [
+			(0x3100000 + addresses.ADDR_MENU_DISABLED[1], disabled_bytes([0, 1])),
+			(0x3100000 + addresses.ADDR_MENU_DISABLED_COUNT[1], (2).to_bytes(4, "little"))])
+		memory.writes.clear()
+		await ctx.poll(memory, None, 0)  # the next poll finds its own list: no write
+		self.assertEqual(memory.writes, [])
+
+	async def test_poll_keeps_the_games_own_disabled_entries(self):
+		"""Extra-mode shot select: the game disabled C (no Extra clear); ours add the locked A."""
+		ctx = self.context("Reimu B - Suika", "Lower Difficulty", "Lower Difficulty")
+		memory = menu_memory(menu=3, cursor=1, title_choice=addresses.MENU_TITLE_EXTRA, listed=(2,))
+		for entry in ("ADDR_CHARACTER", "ADDR_SHOT_TYPE"):  # Reimu
+			memory.set(BASE + getattr(addresses, entry), bytes(4))
+		await ctx.poll(memory, None, 0)
+		self.assertIn((0x3100000 + addresses.ADDR_MENU_DISABLED[1], disabled_bytes([2, 0])), memory.writes)
+
+	async def test_poll_leaves_option_screen(self):
+		"""48: the Option screen is depth 1 too; opened from title choice 6, it gets no cursor or list write."""
+		ctx = self.context("Reimu A - Yukari")  # only Lunatic open
+		memory = menu_memory(menu=1, cursor=0, title_choice=6)
+		await ctx.poll(memory, None, 0)
+		self.assertFalse([w for w in memory.writes if w[0] >= 0x3100000])
+
+	async def test_poll_without_wrap_only_snaps(self):
+		"""A clamping menu would loop forever on a disabled edge choice: no list, the snap alone."""
+		ctx = self.context("Reimu A - Yukari", "Lower Difficulty")
+		memory = menu_memory(menu=1, cursor=0, wrap=0)
+		await ctx.poll(memory, None, 0)
+		self.assertEqual([w for w in memory.writes if w[0] >= 0x3100000],
+			[(0x3100000 + addresses.ADDR_MENU_CURSOR[1], (2).to_bytes(4, "little"))])
 
 	async def test_poll_before_received_items_keeps_checks(self):
 		ctx = self.context()  # connected, ReceivedItems not in yet
