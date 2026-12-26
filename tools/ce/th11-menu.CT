@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Cheat Engine table for probe batches 12 and 13 (tickets 106, 107): th11.exe v1.00a's menu object and its disabled-choice list.
+<!-- Cheat Engine table for probe batches 12-15 (tickets 106-109): th11.exe v1.00a's menu object and its disabled-choice list.
      Every entry is a pointer through [th11.exe+A8ECC], so it follows the menu object wherever the game allocates it. -->
 <CheatTable CheatEngineTableVersion="45">
   <CheatEntries>
@@ -81,6 +81,24 @@
       <Offsets>
         <Offset>F4</Offset>
       </Offsets>
+    </CheatEntry>
+    <CheatEntry>
+      <ID>9</ID>
+      <Description>"last difficulty (0x4A3824)"</Description>
+      <VariableType>4 Bytes</VariableType>
+      <Address>th11.exe+A3824</Address>
+    </CheatEntry>
+    <CheatEntry>
+      <ID>10</ID>
+      <Description>"last character (0x4C325C)"</Description>
+      <VariableType>4 Bytes</VariableType>
+      <Address>th11.exe+C325C</Address>
+    </CheatEntry>
+    <CheatEntry>
+      <ID>11</ID>
+      <Description>"last shot (0x4C3260)"</Description>
+      <VariableType>4 Bytes</VariableType>
+      <Address>th11.exe+C3260</Address>
     </CheatEntry>
   </CheatEntries>
 </CheatTable>
