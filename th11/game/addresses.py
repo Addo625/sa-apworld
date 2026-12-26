@@ -32,6 +32,10 @@ MENU_TITLE_EXTRA = MENU_TITLE_RUNS[1]  # source: in-game probe, as above; its di
 ADDR_MENU_DISABLED = [ADDR_MENU_PTR, 0xB4]  # source: static disassembly (helper loop 0x4591B8); in-game probe: written indexes are skipped
 ADDR_MENU_DISABLED_COUNT = [ADDR_MENU_PTR, 0xF8]  # source: static disassembly (0x45916B); in-game probe: cleared on every screen change
 ADDR_MENU_WRAP = [ADDR_MENU_PTR, 0xF4]  # source: static disassembly: 1 wraps the cursor; 0 clamps it, and a disabled edge choice then loops forever
+# Where each select opens: 0x40DF10 sets the new screen's cursor (clamped) from these remembered choices.
+ADDR_LAST_DIFFICULTY = 0x000A3824  # source: static disassembly: Start/Practice open the difficulty select on it (0x43A5A2; 4 and up = Extra, read as Normal), confirm writes it (0x43CB23)
+ADDR_LAST_CHARACTER = 0x000C325C  # source: static disassembly: the character select opens on it (0x43CB30), confirm writes it (0x43CFBC)
+ADDR_LAST_SHOT = 0x000C3260  # source: static disassembly: the shot select opens on it for the same character as last time, else on A (0x43D026)
 MENU_DISABLED_MAX = 16  # source: static disassembly: the list's room, +0xB4 up to the wrap flag
 ADDR_GAME_FLAGS = 0x000A5758  # source: in-game probe: 0x10 in Practice play, 4 on character select, 0 in Extra and a normal run, 0x20 in title demos, 0x14 at a Practice Game Over
 ADDR_STAGE = 0x000A5728  # source: in-game probe: 1-6, Extra = 7

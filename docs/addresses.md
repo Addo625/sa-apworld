@@ -28,6 +28,9 @@ MENU_TITLE_RUNS: source: probe 106 R4: Start 0, Extra Start 1, Practice Start 2;
 ADDR_MENU_DISABLED: source: static disassembly (move helper loop 0x4591B8; Extra Start 0x43A0BC, Extra-mode character 0x43CC58 and shot 0x43D14C); probe 106 R1/R3: written indexes are skipped
 ADDR_MENU_DISABLED_COUNT: source: static disassembly (0x45916B, confirmed by Cheat Engine in probe 106 R1); probe 106 R2: cleared on every screen change (0x459116, 0x459158)
 ADDR_MENU_WRAP: source: static disassembly: set 1 by the title menu (0x43943C) and character select (0x43CB3A); 0 clamps the cursor, and a disabled choice at the clamped edge loops forever
+ADDR_LAST_DIFFICULTY: source: static disassembly: Start and Practice Start open the difficulty select on it through 0x40DF10 (0x43A5A2; 4 and up = Extra, read as Normal 1); Extra Start sets 4 (0x43A534); confirm writes it (0x43CB23); probe 107 R1: the first visit opened on Normal
+ADDR_LAST_CHARACTER: source: static disassembly: the character select opens on it (0x43CB30); character confirm writes it (0x43CFBC)
+ADDR_LAST_SHOT: source: static disassembly: the shot select opens on it when the character is the last one (0x43D026), else on A (0x43CFE1)
 MENU_DISABLED_MAX: source: static disassembly: the list runs from +0xB4 up to the wrap flag at +0xF4
 ADDR_GAME_FLAGS: source: probe 06: 0x10 in Practice play (S3-S7, S11), 4 on character select (S2), 0 in Extra (S10); probe 32 R8: 0x20 in title demos, 0 in a normal run, 0x14 at a Practice Game Over
 ADDR_STAGE: source: probe 06 S3-S10: 1-6, Extra = 7

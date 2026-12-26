@@ -31,11 +31,46 @@ def choices(state, difficulties, shots):
 	if shots is None:
 		return None
 	if state.menu == MENU_CHARACTER:
-		return range(2), [i for i in range(2) if any(SHOT_TYPE_LIST.index(shot) // 3 == i for shot in shots)]
+		return range(2), allowed_characters(shots)
 	if state.menu == MENU_SHOT and state.character is not None:
-		character_shots = SHOT_TYPE_LIST[CHARACTERS_LIST.index(state.character) * 3:][:3]
-		return range(3), [i for i, shot in enumerate(character_shots) if shot in shots]
+		return range(3), allowed_shots(CHARACTERS_LIST.index(state.character), shots)
 	return None
+
+
+def allowed_characters(shots):
+	"""-> the character indexes with an unlocked shot."""
+	return [i for i in range(2) if any(SHOT_TYPE_LIST.index(shot) // 3 == i for shot in shots)]
+
+
+def allowed_shots(character, shots):
+	"""-> the shot indexes (A 0 .. C 2) unlocked for the character at index `character`."""
+	return [i for i, shot in enumerate(SHOT_TYPE_LIST[character * 3:][:3]) if shot in shots]
+
+
+def remembered(state, difficulties, shots, last_difficulty, last_character, last_shot):
+	"""-> [(addresses entry name, value)]: unlocked choices for the game's remembered ones, so the next select opens on
+	an unlocked choice instead of landing on a locked one until the snap. Each is written on the screen before its
+	select: the difficulty on the title (not with the cursor on Extra Start, whose confirm sets it to 4 for Extra's
+	own select), the character on the title and the difficulty select, the shot on the character select (for the
+	character under the cursor; the shot select opens on it for the same character as last time)."""
+	if state.in_game or state.menu is None:
+		return []
+	writes = []
+	if state.menu == 0 and state.menu_cursor != MENU_TITLE_EXTRA and last_difficulty is not None:
+		opens = last_difficulty if last_difficulty in range(4) else 1
+		if opens not in difficulties and difficulties:
+			writes.append(("ADDR_LAST_DIFFICULTY", nearest(opens, difficulties)))
+	if shots is None:
+		return writes
+	run = state.menu == 0 or state.title_choice in MENU_TITLE_RUNS
+	characters = allowed_characters(shots)
+	if run and state.menu in (0, MENU_DIFFICULTY) and last_character in range(2) and characters and last_character not in characters:
+		writes.append(("ADDR_LAST_CHARACTER", nearest(last_character, characters)))
+	if run and state.menu == MENU_CHARACTER and state.menu_cursor in range(2) and last_shot in range(3):
+		character_shots = allowed_shots(state.menu_cursor, shots)
+		if character_shots and last_shot not in character_shots:
+			writes.append(("ADDR_LAST_SHOT", nearest(last_shot, character_shots)))
+	return writes
 
 
 def correct(state, difficulties, shots, listed=()):

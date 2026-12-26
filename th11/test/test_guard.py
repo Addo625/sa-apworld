@@ -1,7 +1,7 @@
 import unittest
 
 from ..game.addresses import MENU_CHARACTER as CHARACTER_MENU, MENU_DIFFICULTY as DIFFICULTY_MENU, MENU_SHOT as SHOT_MENU
-from ..client.guard import correct, disabled, unlocked_difficulties, unlocked_shots
+from ..client.guard import correct, disabled, remembered, unlocked_difficulties, unlocked_shots
 from ..game.state import decode_state
 from .test_state import PRACTICE_S1, S1
 
@@ -120,3 +120,36 @@ class TestCorrectExtra(unittest.TestCase):
 		self.assertEqual(correct(state, range(4), {"Reimu B", "Reimu C"}, listed=[1]), 2)
 		self.assertIsNone(correct(state, range(4), {"Reimu B"}, listed=[1]))  # nowhere to go: left
 		self.assertEqual(correct(menu(SHOT_MENU, 0), range(4), {"Reimu B", "Reimu C"}, listed=[1]), 1)  # outside Extra: ours
+
+
+class TestRemembered(unittest.TestCase):
+	"""107 R1: each select opened on the game's remembered choice (Normal, Reimu, A) until the snap moved it."""
+	def test_title_points_the_difficulty_at_an_unlocked_one(self):
+		self.assertEqual(remembered(menu(0, 0), range(3, 4), None, 1, 0, 0), [("ADDR_LAST_DIFFICULTY", 3)])
+		self.assertEqual(remembered(menu(0, 2), range(2, 4), None, 0, 0, 0), [("ADDR_LAST_DIFFICULTY", 2)])
+		self.assertEqual(remembered(menu(0, 0), range(3, 4), None, 4, 0, 0), [("ADDR_LAST_DIFFICULTY", 3)])  # after Extra: read as Normal
+		self.assertEqual(remembered(menu(0, 0), range(1, 4), None, 4, 0, 0), [])  # Normal is open
+		self.assertEqual(remembered(menu(0, 0), range(3, 4), None, 3, 0, 0), [])
+
+	def test_not_with_the_cursor_on_extra_start(self):
+		"""Its confirm sets the value to 4 for Extra's own select; a write right after would break that select."""
+		self.assertEqual(remembered(menu(0, EXTRA), range(3, 4), None, 1, 0, 0), [])
+
+	def test_difficulty_only_on_the_title(self):
+		self.assertEqual(remembered(menu(DIFFICULTY_MENU, 0), range(3, 4), None, 1, 0, 0), [])
+
+	def test_character_on_title_and_difficulty_select(self):
+		self.assertEqual(remembered(menu(DIFFICULTY_MENU, 3), range(4), {"Marisa B"}, 3, 0, 0), [("ADDR_LAST_CHARACTER", 1)])
+		self.assertEqual(remembered(menu(0, 0), range(4), {"Marisa B"}, 3, 0, 0), [("ADDR_LAST_CHARACTER", 1)])
+		self.assertEqual(remembered(menu(DIFFICULTY_MENU, 3), range(4), {"Reimu B"}, 3, 0, 0), [])
+		self.assertEqual(remembered(menu(DIFFICULTY_MENU, 3, title=OPTION), range(4), {"Marisa B"}, 3, 0, 0), [])
+
+	def test_shot_on_character_select_for_the_cursor(self):
+		self.assertEqual(remembered(menu(CHARACTER_MENU, 0), range(4), {"Reimu B"}, 3, 0, 0), [("ADDR_LAST_SHOT", 1)])
+		self.assertEqual(remembered(menu(CHARACTER_MENU, 1), range(4), {"Reimu A", "Marisa C"}, 3, 1, 0), [("ADDR_LAST_SHOT", 2)])
+		self.assertEqual(remembered(menu(CHARACTER_MENU, 0), range(4), {"Reimu A"}, 3, 0, 0), [])
+
+	def test_nothing_in_play_or_before_items(self):
+		self.assertEqual(remembered(decode_state(PRACTICE_S1), range(3, 4), {"Marisa B"}, 1, 0, 0), [])
+		self.assertEqual(remembered(menu(CHARACTER_MENU, 0), range(4), None, 3, 0, 0), [])
+		self.assertEqual(remembered(menu(0, 0), range(3, 4), None, None, None, None), [])  # unreadable
