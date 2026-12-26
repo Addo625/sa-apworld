@@ -10,7 +10,7 @@ from .entries import read_entry
 STATE_ENTRIES = [
 	"ADDR_ENEMY_MANAGER", "ADDR_IS_BOSS_PRESENT", "ADDR_MENU", "ADDR_MENU_CURSOR", "ADDR_STAGE",
 	"ADDR_DIFFICULTY", "ADDR_CHARACTER", "ADDR_SHOT_TYPE", "ADDR_LIVES", "ADDR_POWER", "ADDR_GAME_FLAGS",
-	"ADDR_SCORE", "ADDR_CONTINUES",
+	"ADDR_SCORE", "ADDR_CONTINUES", "ADDR_MENU_TITLE_CHOICE",
 ]
 
 
@@ -26,7 +26,7 @@ class GameState(NamedTuple):
 	"""None = unreadable."""
 	in_game: bool  # a stage is being played (enemy manager exists, not a replay)
 	boss_present: bool  # a midboss or boss is up
-	menu: Optional[int]  # menu id, None in play
+	menu: Optional[int]  # menu depth: title 0, difficulty select 1 (the Option screen too), character 2, shot 3; None in play
 	menu_cursor: Optional[int]
 	stage: Optional[int]  # 1-6, Extra 7
 	difficulty: Optional[int]  # Easy 0 .. Lunatic 3, Extra 4
@@ -37,6 +37,7 @@ class GameState(NamedTuple):
 	flags: Optional[int] = None  # ADDR_GAME_FLAGS
 	score: Optional[int] = None  # never drops within a run, so a drop in Practice play is a retry
 	continues: Optional[int] = None  # continues used (thprac Globals.continues; not yet verified in game)
+	title_choice: Optional[int] = None  # the title entry this menu screen was opened from (Start 0, Extra 1, Practice 2)
 
 
 def decode_state(values) -> GameState:
@@ -60,6 +61,7 @@ def decode_state(values) -> GameState:
 		flags=values.get("ADDR_GAME_FLAGS"),
 		score=values.get("ADDR_SCORE"),
 		continues=values.get("ADDR_CONTINUES"),
+		title_choice=values.get("ADDR_MENU_TITLE_CHOICE"),
 	)
 
 
