@@ -193,6 +193,7 @@ class TouhouContext(CommonContext):
 			return state, runs
 		await self.collect_checks(tick, locations)
 		self.guard_menu(tick)
+		self.guard_remembered(tick)
 		if self.locations_found:
 			await self.check_locations(self.locations_found)
 			self.locations_found.clear()
@@ -261,10 +262,44 @@ class TouhouContext(CommonContext):
 		await self.detect_captures(tick.controller, tick.state, tick.lower, tick.shots, tick.received)
 
 	def guard_menu(self, tick):
-		"""Move the menu cursor off a difficulty or shot that isn't unlocked."""
-		cursor = guard.correct(tick.state, guard.unlocked_difficulties(tick.lower, self.slot_data), tick.shots)
-		if cursor is not None:
-			write_int(tick.controller, addresses.ADDR_MENU_CURSOR, cursor)
+		"""Put the locked difficulties, characters and shots on the game's disabled list, so up/down skips them, and
+		move a cursor already on one (the game clears the list on every screen change, before this poll refills it)."""
+		controller, difficulties = tick.controller, guard.unlocked_difficulties(tick.lower, self.slot_data)
+		if guard.choices(tick.state, difficulties, tick.shots) is None:
+			return
+		state = read_state(controller)  # fresh: the steps before this one await the server, and the screen may have changed
+		listed = self.read_disabled(controller)
+		cursor = guard.correct(state, difficulties, tick.shots, listed or ())
+		wanted = None if listed is None else guard.disabled(state, difficulties, tick.shots, listed,
+			read_entry(controller, addresses.ADDR_MENU_CHOICES), read_entry(controller, addresses.ADDR_MENU_WRAP))
+		try:
+			if cursor is not None:
+				write_int(controller, addresses.ADDR_MENU_CURSOR, cursor)
+			if wanted is not None:  # the entries first, then the count that makes the game read them
+				write_entry(controller, addresses.ADDR_MENU_DISABLED, b"".join(i.to_bytes(4, "little") for i in wanted))
+				write_int(controller, addresses.ADDR_MENU_DISABLED_COUNT, len(wanted))
+		except Exception:
+			pass  # the menu closed (a run started) since the read: nothing left to guard
+
+	def guard_remembered(self, tick):
+		"""Point the game's remembered difficulty, character and shot at unlocked ones, so each select opens on one."""
+		if tick.state.in_game or tick.state.menu is None:
+			return
+		controller = tick.controller
+		last = [read_entry(controller, getattr(addresses, name)) for name in ("ADDR_LAST_DIFFICULTY", "ADDR_LAST_CHARACTER", "ADDR_LAST_SHOT")]
+		for name, value in guard.remembered(tick.state, guard.unlocked_difficulties(tick.lower, self.slot_data), tick.shots, *last):
+			write_int(controller, getattr(addresses, name), value)
+
+	def read_disabled(self, controller):
+		"""-> the game's disabled-choice list, or None if unreadable."""
+		count = read_entry(controller, addresses.ADDR_MENU_DISABLED_COUNT)
+		if count not in range(addresses.MENU_DISABLED_MAX + 1):
+			return None
+		try:
+			raw = controller.read_bytes(resolve(controller, addresses.ADDR_MENU_DISABLED), 4 * count)
+		except Exception:
+			return None
+		return [int.from_bytes(raw[i:i + 4], "little", signed=True) for i in range(0, len(raw), 4)]
 
 	def server_counts(self):
 		"""-> the server's [items applied, traps queued], or None until they arrive. The server keeps them, so a

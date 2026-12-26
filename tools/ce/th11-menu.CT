@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Cheat Engine table for probe batches 12-15 (tickets 106-109): th11.exe v1.00a's menu object and its disabled-choice list.
+     Every entry is a pointer through [th11.exe+A8ECC], so it follows the menu object wherever the game allocates it. -->
+<CheatTable CheatEngineTableVersion="45">
+  <CheatEntries>
+    <CheatEntry>
+      <ID>0</ID>
+      <Description>"menu object (P)"</Description>
+      <ShowAsHex>1</ShowAsHex>
+      <VariableType>4 Bytes</VariableType>
+      <Address>th11.exe+A8ECC</Address>
+    </CheatEntry>
+    <CheatEntry>
+      <ID>1</ID>
+      <Description>"cursor (+24)"</Description>
+      <VariableType>4 Bytes</VariableType>
+      <Address>th11.exe+A8ECC</Address>
+      <Offsets>
+        <Offset>24</Offset>
+      </Offsets>
+    </CheatEntry>
+    <CheatEntry>
+      <ID>2</ID>
+      <Description>"choice count (+2C)"</Description>
+      <VariableType>4 Bytes</VariableType>
+      <Address>th11.exe+A8ECC</Address>
+      <Offsets>
+        <Offset>2C</Offset>
+      </Offsets>
+    </CheatEntry>
+    <CheatEntry>
+      <ID>3</ID>
+      <Description>"title choice (+30)"</Description>
+      <VariableType>4 Bytes</VariableType>
+      <Address>th11.exe+A8ECC</Address>
+      <Offsets>
+        <Offset>30</Offset>
+      </Offsets>
+    </CheatEntry>
+    <CheatEntry>
+      <ID>4</ID>
+      <Description>"depth (+B0)"</Description>
+      <VariableType>4 Bytes</VariableType>
+      <Address>th11.exe+A8ECC</Address>
+      <Offsets>
+        <Offset>B0</Offset>
+      </Offsets>
+    </CheatEntry>
+    <CheatEntry>
+      <ID>5</ID>
+      <Description>"disabled[0] (+B4)"</Description>
+      <VariableType>4 Bytes</VariableType>
+      <Address>th11.exe+A8ECC</Address>
+      <Offsets>
+        <Offset>B4</Offset>
+      </Offsets>
+    </CheatEntry>
+    <CheatEntry>
+      <ID>6</ID>
+      <Description>"disabled[1] (+B8)"</Description>
+      <VariableType>4 Bytes</VariableType>
+      <Address>th11.exe+A8ECC</Address>
+      <Offsets>
+        <Offset>B8</Offset>
+      </Offsets>
+    </CheatEntry>
+    <CheatEntry>
+      <ID>7</ID>
+      <Description>"disabled count (+F8)"</Description>
+      <VariableType>4 Bytes</VariableType>
+      <Address>th11.exe+A8ECC</Address>
+      <Offsets>
+        <Offset>F8</Offset>
+      </Offsets>
+    </CheatEntry>
+    <CheatEntry>
+      <ID>8</ID>
+      <Description>"wrap (+F4)"</Description>
+      <VariableType>4 Bytes</VariableType>
+      <Address>th11.exe+A8ECC</Address>
+      <Offsets>
+        <Offset>F4</Offset>
+      </Offsets>
+    </CheatEntry>
+    <CheatEntry>
+      <ID>9</ID>
+      <Description>"last difficulty (0x4A3824)"</Description>
+      <VariableType>4 Bytes</VariableType>
+      <Address>th11.exe+A3824</Address>
+    </CheatEntry>
+    <CheatEntry>
+      <ID>10</ID>
+      <Description>"last character (0x4C325C)"</Description>
+      <VariableType>4 Bytes</VariableType>
+      <Address>th11.exe+C325C</Address>
+    </CheatEntry>
+    <CheatEntry>
+      <ID>11</ID>
+      <Description>"last shot (0x4C3260)"</Description>
+      <VariableType>4 Bytes</VariableType>
+      <Address>th11.exe+C3260</Address>
+    </CheatEntry>
+  </CheatEntries>
+</CheatTable>
