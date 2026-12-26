@@ -21,7 +21,7 @@ Where things live in `th11/`, and what each module owns. Three layers: the **wor
 | `entries.py` | Reading and writing table entries (static offsets and pointer chains); a write must target an `ADDRESS_TABLE` entry. |
 | `state.py` | `GameState`: one snapshot of the game (in a run, stage, lives, power, boss up, …) decoded from the table. |
 | `patching.py` | Guarded code patches (check the original bytes, write frozen) and `/selftest`. |
-| `scoredat.py` | The save file's format (practice tables, spell card records); stdlib only, so the dev branch's `tools/scoredat.py` can use it. |
+| `scoredat.py` | The save file's format (practice tables, spell card records); stdlib only, so `tools/scoredat.py` can use it. |
 
 ## Client: playing a seed (`client/`)
 | Module | Owns |
@@ -36,17 +36,17 @@ Where things live in `th11/`, and what each module owns. Three layers: the **wor
 | `tracker.py` | The client's Tracker tab text. |
 | `commands/` | Client slash commands: `play.py` (tracker, messages, launching the game), `links.py` (link settings), `selftest.py` (the build line and `/selftest`). |
 
-## Dev branch only (`dev/`)
+## Dev tools (`dev/`, hidden until `/devmode`)
 | Module | Owns |
 |---|---|
 | `commands.py` | `DevCommands`: `/probe`, `/memsearch`, `/peek`, `/poke`, `/ptrscan`, `/playerfloats`, `/writelog`, `/perf`, `/receivedeath`. |
 | `probe.py` | The probe helpers: format the table, search memory, scan for pointers, parse addresses; the write log. |
 | `perf.py` | The `/perf` trace on the QueryPerformanceCounter clock, for `tools/frametimes.py`. |
-| `hooks.py` | Wraps the client and `gameController` from outside when `/perf` or `/writelog` turns on, so `main` carries no instrumentation. |
+| `hooks.py` | Wraps the client and `gameController` from outside when `/perf` or `/writelog` turns on, so the client's own code carries no instrumentation. |
 
-`dev`'s commit also adds `th11/test/test_dev.py`, `tools/frametimes.py`, `tools/scoredat.py`, and the two lines in `client/commands/__init__.py` that register `DevCommands`.
+`DevCommands` hides its own commands from dispatch and `/help` until `/devmode`, which isn't a command itself: the unknown-command handler catches it. Tests: `th11/test/test_dev.py`.
 
 ## Elsewhere
 - `th11/test/`: the tests, one file per module or feature.
-- `tools/`: build/install scripts (on `dev`, also `scoredat.py`, the save decoder, and `frametimes.py`, stutter analysis).
+- `tools/`: build/install scripts, `scoredat.py` (the save decoder) and `frametimes.py` (stutter analysis).
 - `.scratch/th11-apworld/`: the tickets; `AGENTS.md`: how work is done here.

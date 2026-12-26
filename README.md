@@ -104,7 +104,7 @@ Each line also shows the boss checks left and the capture checks sent. The top s
 
 ## Development
 
-`main` is the client players get. The `dev` branch is `main` plus one commit that adds the tools used to build it: memory probes (`/probe`, `/memsearch`, `/peek`, `/poke`, `/ptrscan`, `/playerfloats`), `/writelog`, the `/perf` stutter trace, `/receivedeath`, and `tools/frametimes.py` and `tools/scoredat.py`. They live in files `main` doesn't have (`th11/dev/`), so keeping `dev` current is `git switch dev` then `git merge main`. A dev build is the usual build run on `dev`.
+The client also carries the tools used to build it: memory probes (`/probe`, `/memsearch`, `/peek`, `/poke`, `/ptrscan`, `/playerfloats`), `/writelog`, the `/perf` stutter trace and `/receivedeath` (in `th11/dev/`), plus `tools/frametimes.py` and `tools/scoredat.py`. The commands are hidden from `/help` until you type `/devmode`, which shows them until the client closes.
 
 ## Building
 
