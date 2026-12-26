@@ -98,7 +98,7 @@ class TestBossPresent(unittest.TestCase):
 
 
 # The writers themselves: write_entry checks its entry at run time, safe_patch guards with EXPECTED_BYTES.
-WRITERS = {"write_bytes", "write_entry", "safe_patch", "patch_value", "_cmd_poke"}  # _cmd_poke: the dev branch's /poke, a human-typed write for probe requests (28)
+WRITERS = {"write_bytes", "write_entry", "safe_patch", "patch_value", "_cmd_poke"}  # _cmd_poke: the hidden /poke (/devmode), a human-typed write for probe requests (28)
 
 
 def call_name(node):

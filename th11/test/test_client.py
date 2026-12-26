@@ -7,6 +7,7 @@ from pathlib import Path
 
 from .. import data
 from ..game import addresses
+from ..dev.commands import DEV_COMMANDS
 from ..game.patching import PatchMismatch, safe_patch
 
 BASE = 0x400000
@@ -758,15 +759,38 @@ class TestClientIsolation(unittest.TestCase):
 
 
 class TestPlayerCommands(unittest.TestCase):
-	def test_only_player_commands(self):
-		"""The released client has no probe or diagnosis commands; those are on the dev branch."""
-		if (Path(__file__).resolve().parents[1] / "dev").exists():
-			self.skipTest("dev branch: the dev commands are meant to be here")
+	PLAYER = {"tracker", "messages", "itemsound", "launch", "deathlink", "ringlink", "deathlink_trigger",
+		"deathlink_amnesty", "limits", "selftest"}
+
+	def processor(self):
+		from unittest import mock
 		from CommonClient import ClientCommandProcessor
 		from ..client.commands import TouhouClientProcessor
-		commands = lambda processor: {name[5:] for name in dir(processor) if name.startswith("_cmd_")}
-		self.assertEqual(commands(TouhouClientProcessor) - commands(ClientCommandProcessor), {"tracker", "messages",
-			"itemsound", "launch", "deathlink", "ringlink", "deathlink_trigger", "deathlink_amnesty", "limits", "selftest"})
+		processor = TouhouClientProcessor(mock.Mock())  # a stand-in client: these commands don't touch it
+		processor.output = mock.Mock()
+		self.commands = lambda: set(processor.commands) - set(ClientCommandProcessor.commands)
+		return processor
+
+	def test_only_player_commands(self):
+		"""Players see no probe or diagnosis command, nor /devmode, in /help or the unknown-command list."""
+		processor = self.processor()
+		self.assertEqual(self.commands(), self.PLAYER)
+		help_text = processor.get_help_text()
+		self.assertNotIn("/probe", help_text)
+		self.assertNotIn("devmode", help_text)
+
+	def test_dev_command_hidden_until_devmode(self):
+		processor = self.processor()
+		processor("/probe")
+		self.assertIn("Could not find command probe", processor.output.call_args.args[0])
+		processor("/devmode")
+		self.assertEqual(self.commands(), self.PLAYER | DEV_COMMANDS)
+		self.assertIn("/poke", processor.get_help_text())
+
+	def test_devmode_is_per_client(self):
+		self.processor()("/devmode")
+		self.processor()
+		self.assertEqual(self.commands(), self.PLAYER)
 
 
 def freeze_log(memory):
