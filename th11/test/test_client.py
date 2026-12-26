@@ -706,14 +706,34 @@ class TestClientLoop(unittest.IsolatedAsyncioTestCase):
 		await ctx.poll(memory, None, 0)  # the next poll finds its own list: no write
 		self.assertEqual(memory.writes, [])
 
-	async def test_poll_keeps_the_games_own_disabled_entries(self):
-		"""Extra-mode shot select: the game disabled C (no Extra clear); ours add the locked A."""
-		ctx = self.context("Reimu B - Suika", "Lower Difficulty", "Lower Difficulty")
-		memory = menu_memory(menu=3, cursor=1, title_choice=addresses.MENU_TITLE_EXTRA, listed=(2,))
+	async def test_poll_extra_mode_snaps_only(self):
+		"""Extra shot select: the game disabled B (no Extra clear); the cursor on the locked A snaps to C, no list write."""
+		ctx = self.context("Reimu B - Suika", "Reimu C - Aya", "Lower Difficulty", "Lower Difficulty")
+		memory = menu_memory(menu=3, cursor=0, title_choice=addresses.MENU_TITLE_EXTRA, listed=(1,))
 		for entry in ("ADDR_CHARACTER", "ADDR_SHOT_TYPE"):  # Reimu
 			memory.set(BASE + getattr(addresses, entry), bytes(4))
 		await ctx.poll(memory, None, 0)
-		self.assertIn((0x3100000 + addresses.ADDR_MENU_DISABLED[1], disabled_bytes([2, 0])), memory.writes)
+		self.assertEqual([w for w in memory.writes if w[0] >= 0x3100000],
+			[(0x3100000 + addresses.ADDR_MENU_CURSOR[1], (2).to_bytes(4, "little"))])
+
+	async def test_poll_guards_the_screen_it_finds(self):
+		"""The poll started on the difficulty select (Hard and Lunatic open); by guard_menu the menu is the character
+		select: the difficulty list [0, 1] would disable both characters, so guard_menu reads the screen again."""
+		from ..client.context import Tick
+		from ..game.state import read_state
+		ctx = self.context("Reimu A - Yukari", "Lower Difficulty")
+		memory = menu_memory(menu=1, cursor=3)
+		tick_state = read_state(memory)
+		memory.set(0x3100000 + addresses.ADDR_MENU[1], (2).to_bytes(4, "little"))
+		memory.set(0x3100000 + addresses.ADDR_MENU_CHOICES[1], (2).to_bytes(4, "little"))
+		ctx.guard_menu(Tick(memory, None, tick_state, 1, {"Reimu A"}, ["Reimu A - Yukari", "Lower Difficulty"]))
+		self.assertIn((0x3100000 + addresses.ADDR_MENU_DISABLED[1], disabled_bytes([1])), memory.writes)  # Marisa only
+
+	async def test_poll_survives_menu_closing_before_the_write(self):
+		ctx = self.context("Reimu A - Yukari", "Lower Difficulty")
+		memory = menu_memory(menu=1, cursor=0)
+		memory.write_bytes = lambda address, data: (_ for _ in ()).throw(OSError("freed"))
+		await ctx.poll(memory, None, 0)  # no exception out of poll
 
 	async def test_poll_leaves_option_screen(self):
 		"""48: the Option screen is depth 1 too; opened from title choice 6, it gets no cursor or list write."""

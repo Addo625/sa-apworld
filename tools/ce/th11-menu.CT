@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Cheat Engine table for probe batch 12 (ticket 106): th11.exe v1.00a's menu object and its disabled-choice list.
+<!-- Cheat Engine table for probe batches 12 and 13 (tickets 106, 107): th11.exe v1.00a's menu object and its disabled-choice list.
      Every entry is a pointer through [th11.exe+A8ECC], so it follows the menu object wherever the game allocates it. -->
 <CheatTable CheatEngineTableVersion="45">
   <CheatEntries>
@@ -71,6 +71,15 @@
       <Address>th11.exe+A8ECC</Address>
       <Offsets>
         <Offset>F8</Offset>
+      </Offsets>
+    </CheatEntry>
+    <CheatEntry>
+      <ID>8</ID>
+      <Description>"wrap (+F4)"</Description>
+      <VariableType>4 Bytes</VariableType>
+      <Address>th11.exe+A8ECC</Address>
+      <Offsets>
+        <Offset>F4</Offset>
       </Offsets>
     </CheatEntry>
   </CheatEntries>
