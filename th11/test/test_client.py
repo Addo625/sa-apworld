@@ -735,6 +735,18 @@ class TestClientLoop(unittest.IsolatedAsyncioTestCase):
 		memory.write_bytes = lambda address, data: (_ for _ in ()).throw(OSError("freed"))
 		await ctx.poll(memory, None, 0)  # no exception out of poll
 
+	async def test_poll_title_points_remembered_choices_at_unlocked_ones(self):
+		"""107 R1: the difficulty select opened on Normal (remembered) before the snap; on the title the client writes
+		an unlocked difficulty and character there, so the selects open on them."""
+		ctx = self.context("Marisa B - Patchouli")  # Lunatic and Marisa only
+		memory = menu_memory(menu=0, cursor=0)
+		memory.set(BASE + addresses.ADDR_LAST_DIFFICULTY, (1).to_bytes(4, "little"))
+		memory.set(BASE + addresses.ADDR_LAST_CHARACTER, (0).to_bytes(4, "little"))
+		memory.set(BASE + addresses.ADDR_LAST_SHOT, (0).to_bytes(4, "little"))
+		await ctx.poll(memory, None, 0)
+		self.assertIn((BASE + addresses.ADDR_LAST_DIFFICULTY, (3).to_bytes(4, "little")), memory.writes)
+		self.assertIn((BASE + addresses.ADDR_LAST_CHARACTER, (1).to_bytes(4, "little")), memory.writes)
+
 	async def test_poll_leaves_option_screen(self):
 		"""48: the Option screen is depth 1 too; opened from title choice 6, it gets no cursor or list write."""
 		ctx = self.context("Reimu A - Yukari")  # only Lunatic open

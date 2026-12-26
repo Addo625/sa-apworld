@@ -193,6 +193,7 @@ class TouhouContext(CommonContext):
 			return state, runs
 		await self.collect_checks(tick, locations)
 		self.guard_menu(tick)
+		self.guard_remembered(tick)
 		if self.locations_found:
 			await self.check_locations(self.locations_found)
 			self.locations_found.clear()
@@ -279,6 +280,15 @@ class TouhouContext(CommonContext):
 				write_int(controller, addresses.ADDR_MENU_DISABLED_COUNT, len(wanted))
 		except Exception:
 			pass  # the menu closed (a run started) since the read: nothing left to guard
+
+	def guard_remembered(self, tick):
+		"""Point the game's remembered difficulty, character and shot at unlocked ones, so each select opens on one."""
+		if tick.state.in_game or tick.state.menu is None:
+			return
+		controller = tick.controller
+		last = [read_entry(controller, getattr(addresses, name)) for name in ("ADDR_LAST_DIFFICULTY", "ADDR_LAST_CHARACTER", "ADDR_LAST_SHOT")]
+		for name, value in guard.remembered(tick.state, guard.unlocked_difficulties(tick.lower, self.slot_data), tick.shots, *last):
+			write_int(controller, getattr(addresses, name), value)
 
 	def read_disabled(self, controller):
 		"""-> the game's disabled-choice list, or None if unreadable."""
