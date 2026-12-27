@@ -14,7 +14,7 @@ from CommonClient import (
 from NetUtils import ClientStatus
 
 from ..game import addresses, scoredat
-from . import captures, deathlink, detect, guard, receive, ringlink, tracker, traps
+from . import captures, deathlink, detect, guard, receive, ringlink, tracker, traps, window
 from .commands import TouhouClientProcessor, log_build
 from ..Items import item_table
 from ..Locations import location_table
@@ -119,7 +119,18 @@ class TouhouContext(CommonContext):
 				self.add_client_tab("Tracker", view)
 				# ponytail: redraws every second; hook ReceivedItems/RoomUpdate if this ever costs anything.
 				Clock.schedule_interval(lambda dt: setattr(label, "text", "\n".join(ctx.tracker_lines())), 1)
+				from kivy.core.window import Window
+				from Utils import persistent_load
+				restored = window.saved(persistent_load().get(SHORT_NAME, {}).get("window"), window.on_a_monitor)
+				if restored:
+					Window.left, Window.top, Window.system_size = restored[0], restored[1], restored[2:]
 				return container
+
+			def on_stop(self):
+				from kivy.core.window import Window
+				from Utils import persistent_store
+				persistent_store(SHORT_NAME, "window", window.place(Window.left, Window.top, *Window.system_size))
+				super().on_stop()
 
 		return TouhouManager
 
