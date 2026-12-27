@@ -78,6 +78,8 @@ Every option is explained in [`examples/template.yaml`](examples/template.yaml).
 
 ## Client
 
+The client reopens where you last closed it, at the same size. With two monitors, move it to the one the game doesn't use once, and it stays there beside the full-screen game.
+
 ### Commands
 
 | Command | What it does |
