@@ -4,7 +4,7 @@ Text tracker: what each stage's gate expects, what's received, and the checks le
 from collections import Counter
 
 from . import captures
-from ..Options import ExtraStage, ProgressiveStage, StageUnlock
+from ..Options import ExtraStage, Mode, ProgressiveStage, StageUnlock
 from .receive import SHOT_GROUP, goal_reached, practice_lives, stage_open
 from ..Rules import goal_key_lock, key_locks
 from ..data import CHARACTER_TO_ITEM, CHARACTERS_LIST, DIFFICULTY_LIST, ENDING_EXTRA_ITEM, ENDING_NORMAL_ITEM, SHOT_TO_CHARACTER, SHOT_TYPE_LIST, STAGE4_APPEARANCES, STAGES_LIST, lower_difficulty_needed, lowest_unlocked
@@ -13,6 +13,32 @@ STAGE_OF_CHECK = {check: level for level, checks in enumerate(STAGES_LIST, 1) fo
 STAGE_OF_CHECK.update({check: 4 for check in STAGE4_APPEARANCES})
 UTSUHO_GOAL = ["Utsuho once", "Utsuho with both characters", "Utsuho with {} shot types"]
 KOISHI_GOAL = ["", "Koishi once", "Koishi with both characters"]
+
+
+UNLOCK_GROUPS = {StageUnlock.option_global: [""], StageUnlock.option_by_character: CHARACTERS_LIST,
+	StageUnlock.option_by_shot_type: SHOT_TYPE_LIST}
+
+
+def setup(slot_data):
+	"""-> one line: the seed's mode and the stage item names that count, as generation settled them (by_shot_type
+	without extra checks reads by_character), so an item under another name is easy to spot."""
+	mode = slot_data.get("mode", Mode.default)
+	groups = UNLOCK_GROUPS[slot_data.get("stage_unlock", StageUnlock.default)]
+	named = lambda item: " / ".join(f"[{group}] {item}" if group else item for group in groups)
+	progressive, extra = slot_data.get("progressive_stage", ProgressiveStage.default), slot_data.get("extra_stage", ExtraStage.default)
+	practice = mode == Mode.option_practice
+	parts = [f"Seed: {Mode.name_lookup[mode]}"]
+	if practice:
+		parts.append("stages: " + named("Next Stage" if progressive else "Stage 2-6"))
+	if extra == ExtraStage.option_exclude:
+		parts.append("no Extra")
+	elif extra == ExtraStage.option_linear and practice and progressive:
+		parts.append("Extra: one more Next Stage")
+	elif extra == ExtraStage.option_linear and not practice:
+		parts.append("Extra: after Stage 6, no item")
+	else:
+		parts.append("Extra: " + named("Extra Stage"))
+	return ", ".join(parts)
 
 
 def stage_name(level):
