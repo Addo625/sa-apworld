@@ -69,11 +69,15 @@ class TWorld(World):
 		self.difficulties = [d for d in DIFFICULTY_LIST if d != "Lunatic" or not options.exclude_lunatic] if options.difficulty_check else []
 		# Difficulty checks need the difficulty you pick (EoSD).
 		if options.mode == options.mode.option_normal_dynamic and options.difficulty_check:
+			self.warn("difficulty_check needs the difficulty you pick; mode set to normal_static")
 			options.mode.value = options.mode.option_normal_static
 		self.normal = options.mode != options.mode.option_practice
 		# Too few locations for 30 stage items without extra checks (EoSD).
 		if options.stage_unlock == options.stage_unlock.option_by_shot_type and not (options.shot_type or options.difficulty_check):
+			self.warn("stage_unlock: by_shot_type needs shot_type or difficulty_check; using by_character "
+				"(items are [Reimu] and [Marisa] ..., not [Reimu A] ...)")
 			options.stage_unlock.value = options.stage_unlock.option_by_character
+		self.warn_conflicts()
 		self.unlock_groups = {
 			options.stage_unlock.option_global: [""],
 			options.stage_unlock.option_by_character: CHARACTERS_LIST,
@@ -83,7 +87,7 @@ class TWorld(World):
 		self.captures = captures_per_stage(options.as_dict("spell_card_keys", "captures_per_stage", "mode"))
 		slots = sum(self.captures) * (1 if options.capture_slots == options.capture_slots.option_shared else len(self.owners))
 		self.key_count = min(options.spell_card_keys_in_pool.value, slots)
-		if self.key_count < options.spell_card_keys_in_pool.value:
+		if options.spell_card_keys and self.key_count < options.spell_card_keys_in_pool.value:
 			self.warn(f"spell_card_keys_in_pool lowered to {self.key_count}, the number of capture checks")
 		self.clamp_key_locks()
 		if options.spell_card_keys_local and self.key_count:
@@ -92,11 +96,42 @@ class TWorld(World):
 	def warn(self, message):
 		logging.warning(f"{SHORT_NAME} ({self.player_name}): {message}")
 
+	def warn_conflicts(self):
+		"""Warn about options that change meaning or do nothing next to others, which generation otherwise takes silently.
+		An ignored option warns only when set away from its default, so a template's defaults stay quiet."""
+		options = self.options
+		if options.mode == options.mode.option_normal_dynamic:
+			for gate in (options.difficulty_mid, options.difficulty_end):
+				if gate == gate.option_easy:
+					self.warn(f"{gate.__class__.__name__} easy counts as normal: normal_dynamic never plays Easy")
+		if options.traps and not any(getattr(options, option).value for option in TRAP_OPTIONS.values()):
+			self.warn("traps is on but every trap weight is 0; no traps")
+		extra_on = bool(options.extra_stage)
+		ignored = [
+			(not options.difficulty_check, "without difficulty_check", ["check_multiple_difficulty"]),
+			(options.utsuho_endings != options.utsuho_endings.option_shot_types, "unless utsuho_endings is shot_types",
+				["utsuho_shots"]),
+			(not extra_on, "without the Extra stage", ["number_life_extra", "power_extra"]),
+			(not options.key_lock_toll, "with key_lock_toll 0", ["key_lock_toll_stage"]),
+			(not options.spell_card_keys, "without spell_card_keys", ["captures_per_stage", "capture_slots",
+				"spell_card_keys_in_pool", "spell_card_keys_local", "key_lock_toll", "key_lock_final",
+				"key_lock_final_target", "key_lock_slack"]),
+			(self.normal, "in normal modes (every run plays all stages)", ["progressive_stage", "min_lives"]
+				+ ([] if options.extra_stage == options.extra_stage.option_apart else ["stage_unlock"])),
+		]
+		for applies, reason, names in ignored:
+			for name in names if applies else []:
+				option = getattr(options, name)
+				if option.value != type(option).default:
+					self.warn(f"{name} does nothing {reason}")
+
 	def clamp_key_locks(self):
 		"""Key locks the pool can satisfy: each at most the keys in the pool with the slack, the final at least the
 		toll; inert (with a warning) in normal modes and for an Extra target without Extra. Kept in self.key_lock."""
 		options = self.options
 		toll, final = options.key_lock_toll, options.key_lock_final
+		if not options.spell_card_keys:  # no keys, no locks; warn_conflicts named any that were set
+			toll.value = final.value = 0
 		if options.key_lock_final_target == options.key_lock_final_target.option_extra and not options.extra_stage and final:
 			self.warn("key_lock_final targets the Extra stage, which is excluded; no final lock")
 			final.value = 0
@@ -110,6 +145,8 @@ class TWorld(World):
 			final.value = toll.value
 		if self.normal and (toll.value or final.value):
 			self.warn("key locks work in Practice mode only; this seed has none")
+		elif final.value and options.extra_stage and options.key_lock_final_target == options.key_lock_final_target.option_stage_6:
+			self.warn("key_lock_final_target: stage_6 also closes the Extra stage")
 		self.key_lock = options.as_dict("spell_card_keys", "mode", "key_lock_toll", "key_lock_toll_stage", "key_lock_final",
 			"key_lock_final_target")
 

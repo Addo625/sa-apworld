@@ -1,7 +1,7 @@
 import unittest
 
 from ..Locations import location_table
-from ..client.tracker import location_stage, report
+from ..client.tracker import location_stage, report, setup
 
 # Playtest1's gates: stages 3-4 lives 1-2, power 1-2, Hard; 5-6 up to 4/4, Normal.
 SLOT = {"mode": 0, "stage_unlock": 0, "progressive_stage": 1, "stage_requirements": [
@@ -82,3 +82,22 @@ class TestTracker(unittest.TestCase):
 		self.assertEqual(location_stage("[Reimu] Stage Extra Clear"), ("Reimu", 7, False))
 		self.assertEqual(location_stage("Stage 3 - Capture 2"), (None, 3, True))
 		self.assertEqual(location_stage("[Marisa] Cat Orin - Second Appearance"), ("Marisa", 4, False))
+
+
+class TestSetup(unittest.TestCase):
+	"""113: the client's connect line names the stage items that count."""
+
+	def test_defaults(self):
+		self.assertEqual(setup({}), "Seed: practice, stages: Next Stage, no Extra")
+
+	def test_by_character_apart(self):
+		self.assertEqual(setup({"stage_unlock": 1, "extra_stage": 2}), "Seed: practice, stages: [Reimu] Next Stage / "
+			"[Marisa] Next Stage, Extra: [Reimu] Extra Stage / [Marisa] Extra Stage")
+
+	def test_linear_extra(self):
+		self.assertIn("Extra: one more Next Stage", setup({"extra_stage": 1}))
+		self.assertIn("stages: Stage 2-6, Extra: Extra Stage", setup({"extra_stage": 1, "progressive_stage": 0}))
+		self.assertEqual(setup({"mode": 2, "extra_stage": 1}), "Seed: normal_static, Extra: after Stage 6, no item")
+
+	def test_by_shot_type(self):
+		self.assertIn("[Marisa C] Next Stage", setup({"stage_unlock": 2}))

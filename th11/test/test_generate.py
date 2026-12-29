@@ -238,3 +238,45 @@ class TestLuck(bases.TH11TestBase):
 		requirements = self.world.fill_slot_data()["stage_requirements"]
 		self.assertEqual([req[2] for req in requirements], [0, 0, 0, 0, 1, 1])
 		self.assertEqual(requirements[4][0], 3)  # lives still (2+4)//2
+
+
+class TestConflictWarnings(bases.TH11TestBase):
+	"""113: every combination generation changes or ignores says so."""
+
+	def warnings(self, options):
+		import logging
+		self.options = {"spell_card_keys": True, **options}  # the base turns them off
+		with self.assertLogs(level="WARNING") as logs:
+			logging.warning("start")  # assertLogs fails on no logs at all
+			self.world_setup()
+		return "\n".join(logs.output[1:])
+
+	def test_defaults_warn_nothing(self):
+		self.assertEqual(self.warnings({}), "")
+
+	def test_each_conflict_warns(self):
+		cases = {
+			"by_shot_type needs shot_type": {"stage_unlock": "by_shot_type"},
+			"mode set to normal_static": {"mode": "normal_dynamic", "difficulty_check": True},
+			"DifficultyEnd easy counts as normal": {"mode": "normal_dynamic", "difficulty_end": "easy"},
+			"every trap weight is 0": {"traps": 50, **{name: 0 for name in ("power_trap", "life_trap", "no_focus_trap",
+				"reverse_movement_trap", "aya_speed_trap", "freeze_trap", "power_drain_trap")}},
+			"stage_6 also closes the Extra stage": {"extra_stage": "apart"},
+			"check_multiple_difficulty does nothing without difficulty_check": {"check_multiple_difficulty": True},
+			"utsuho_shots does nothing": {"utsuho_shots": 2},
+			"number_life_extra does nothing without the Extra stage": {"number_life_extra": 2},
+			"key_lock_toll_stage does nothing with key_lock_toll 0": {"key_lock_toll_stage": "stage_3"},
+			"captures_per_stage does nothing without spell_card_keys": {"spell_card_keys": False, "captures_per_stage": 3},
+			"min_lives does nothing in normal modes": {"mode": "normal_static", "min_lives": 2},
+			"stage_unlock does nothing in normal modes": {"mode": "normal_static", "stage_unlock": "by_character"},
+		}
+		for expected, options in cases.items():
+			with self.subTest(expected):
+				self.assertIn(expected, self.warnings(options))
+
+	def test_set_to_default_stays_quiet(self):
+		self.assertNotIn("does nothing", self.warnings({"utsuho_shots": 6, "number_life_extra": 0}))
+
+	def test_apart_extra_keeps_stage_unlock_in_normal_mode(self):
+		self.assertNotIn("stage_unlock does nothing",
+			self.warnings({"mode": "normal_static", "stage_unlock": "by_character", "extra_stage": "apart"}))

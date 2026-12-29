@@ -157,6 +157,7 @@ class TouhouContext(CommonContext):
 				asyncio.create_task(self.update_death_link(bool(self.slot_data.get("death_link"))))
 				asyncio.create_task(self.update_ring_link(bool(self.slot_data.get("ring_link"))))
 				self.limit_lives = self.slot_data.get("limit_lives", LimitLives.default)
+			logger.info(tracker.setup(self.slot_data))
 			self.set_notify(*self.count_keys())
 			if self.slot_data.get("spell_card_keys"):
 				self.set_notify(self.capture_key())
